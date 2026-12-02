@@ -1,0 +1,150 @@
+// ============================================================================
+// Sistema Hospitalar — Tech Challenge Fase 3
+// Modelo de dados · VERSAO 1 — IDENTIDADE E CADASTROS
+//
+// Escopo: F1 (specs/001-autenticacao, Sprint 1). Banco: agendamento.
+// Migracao correspondente: V2__identidade_e_cadastros.sql
+//
+// Abrir em https://dbdiagram.io/d  →  Import  →  From DBML  →  colar este arquivo.
+// Gerado em imagem por: python docs/db/tools/dbml_para_svg.py
+// ============================================================================
+
+Project hospital_v1 {
+  database_type: 'PostgreSQL'
+  Note: '''
+  Quem acessa o sistema e quem o sistema conhece. Os tres tipos de usuario do
+  enunciado — medico, enfermeiro e paciente — tem, cada um, cadastro proprio;
+  `usuario` e so a credencial, e aponta para exatamente um deles.
+  '''
+}
+
+Enum nome_perfil {
+  ROLE_MEDICO
+  ROLE_ENFERMEIRO
+  ROLE_PACIENTE
+}
+
+Table perfil {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  nome            nome_perfil  [not null, unique]
+  descricao       varchar(120) [not null]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  Note: 'Tres linhas por carga inicial. `nome` e a authority com prefixo ROLE_; o claim `roles` do JWT carrega o nome sem o prefixo (ADR-002).'
+}
+
+Table usuario {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  login           varchar(60)  [not null, unique]
+  senha_hash      varchar(255) [not null, note: 'Somente BCrypt']
+  paciente_id     uuid         [null]
+  medico_id       uuid         [null]
+  enfermeiro_id   uuid         [null]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  indexes {
+    (paciente_id)   [unique, name: 'uk_usuario_paciente']
+    (medico_id)     [unique, name: 'uk_usuario_medico']
+    (enfermeiro_id) [unique, name: 'uk_usuario_enfermeiro']
+  }
+
+  Note: '''
+  Credencial de acesso. Nao tem coluna `nome`: o nome vem do cadastro de
+  pessoa apontado por um dos tres vinculos, que e a unica fonte dele.
+
+  Exatamente um dos tres vinculos e preenchido (F1 FR-013). Nao cabe em DBML:
+
+      ALTER TABLE usuario ADD CONSTRAINT ck_usuario_uma_pessoa
+          CHECK (num_nonnulls(paciente_id, medico_id, enfermeiro_id) = 1);
+
+  Os tres indices unicos garantem a outra metade da FR-013: dois logins nao
+  apontam para o mesmo cadastro.
+
+  A coerencia entre o tipo do vinculo e o perfil (ROLE_PACIENTE -> paciente_id)
+  nao esta no schema: um CHECK nao enxerga outra tabela. E verificacao de
+  servico, na emissao do token.
+  '''
+}
+
+Table usuario_perfil {
+  usuario_id uuid [not null]
+  perfil_id  uuid [not null]
+
+  indexes {
+    (usuario_id, perfil_id) [pk]
+    (usuario_id) [unique, name: 'uk_usuario_perfil_usuario']
+    (perfil_id)  [name: 'ix_usuario_perfil_perfil']
+  }
+
+  Note: 'Perfil unico por usuario (F1 FR-001) garantido pelo indice unico em usuario_id (ADR-008).'
+}
+
+Table paciente {
+  id               uuid         [pk, default: `gen_random_uuid()`]
+  nome             varchar(120) [not null]
+  cpf              varchar(11)  [not null, unique]
+  data_nascimento  date         [not null]
+  telefone         varchar(20)  [null]
+  email            varchar(255) [null, note: 'Anulavel: a F4 FR-013 trata o paciente sem e-mail']
+  created_at       timestamptz  [not null]
+  last_updated_at  timestamptz  [not null]
+  created_by       varchar(60)  [not null]
+  last_updated_by  varchar(60)  [not null]
+
+  Note: 'O `id` e o `pacienteId` que viaja no JWT, nos eventos e nas queries do historico.'
+}
+
+Table medico {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  nome            varchar(120) [not null]
+  crm             varchar(20)  [not null, unique]
+  especialidade   varchar(80)  [not null]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  Note: 'Profissional com agenda: e o dono do horario disputado pela RN2 da F2.'
+}
+
+Table enfermeiro {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  nome            varchar(120) [not null]
+  coren           varchar(20)  [not null, unique]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  Note: '''
+  O enunciado nomeia tres tipos de usuario, e este e o terceiro. Sem esta
+  tabela, "enfermeiros podem registrar consultas" nao deixa rastro nenhum no
+  banco: o autor seria um login em texto (ADR-010).
+
+  Enfermeiro nao tem agenda e nao registra atendimento (ADR-006). Por isso
+  nao aparece em `consulta.medico_id` nem em `atendimento`.
+  '''
+}
+
+Ref fk_usuario_perfil_usuario: usuario_perfil.usuario_id > usuario.id    [delete: cascade]
+Ref fk_usuario_perfil_perfil:  usuario_perfil.perfil_id  > perfil.id     [delete: restrict]
+Ref fk_usuario_paciente:       usuario.paciente_id       - paciente.id   [delete: restrict]
+Ref fk_usuario_medico:         usuario.medico_id         - medico.id     [delete: restrict]
+Ref fk_usuario_enfermeiro:     usuario.enfermeiro_id     - enfermeiro.id [delete: restrict]
+
+TableGroup banco_agendamento {
+  perfil
+  usuario
+  usuario_perfil
+  paciente
+  medico
+  enfermeiro
+
+  Note: 'Container hospital-db-agendamento · POSTGRES_DB=agendamento'
+}

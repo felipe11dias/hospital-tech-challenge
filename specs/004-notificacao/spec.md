@@ -24,10 +24,10 @@ chegou um e-mail para o endereço do paciente com os dados da consulta.
 
 **Acceptance Scenarios**:
 
-1. **Given** um anúncio de "consulta criada", **When** o serviço de notificações o processa,
+1. **Given** um anúncio de "consulta agendada", **When** o serviço de notificações o processa,
    **Then** um e-mail de confirmação é enviado ao endereço do paciente, com data, hora e nome
    do médico, e um lembrete é agendado para 24 horas antes da consulta.
-2. **Given** um anúncio de "consulta atualizada" com nova data, **When** é processado, **Then**
+2. **Given** um anúncio de "consulta reagendada" com nova data, **When** é processado, **Then**
    um novo e-mail de confirmação é enviado e o lembrete pendente é recalculado para 24 horas
    antes da nova data.
 3. **Given** um anúncio de "consulta cancelada", **When** é processado, **Then** o lembrete
@@ -114,8 +114,8 @@ que ela termina na área de mensagens com problema sem bloquear as seguintes.
 - O que acontece quando o paciente não tem e-mail cadastrado? O anúncio é marcado como
   processado e o envio é registrado como não aplicável, sem ir para a área de mensagens com
   problema (não é erro de infraestrutura).
-- O que acontece quando um anúncio de atualização chega antes do de criação? O lembrete é criado
-  a partir do anúncio de atualização; o de criação, se chegar depois com versão menor, não
+- O que acontece quando um anúncio de reagendamento chega antes do de agendamento? O lembrete é
+  criado a partir do reagendamento; o de agendamento, se chegar depois com versão menor, não
   rebaixa os dados.
 - O que acontece quando a consulta é remarcada duas vezes em sequência? Vale a data do anúncio
   de maior versão; só um lembrete pendente existe por consulta.
@@ -128,20 +128,23 @@ que ela termina na área de mensagens com problema sem bloquear as seguintes.
 
 ### Functional Requirements
 
-- **FR-001**: O serviço de notificações MUST reagir aos anúncios de consulta criada, atualizada,
+- **FR-001**: O serviço de notificações MUST reagir aos anúncios de consulta agendada, reagendada,
   cancelada e realizada, sem que o serviço de agendamento o conheça ou dependa dele.
-- **FR-002**: Ao processar um anúncio de consulta criada ou atualizada, o sistema MUST enviar um
-  e-mail de confirmação ao endereço do paciente, contendo data, hora e nome do médico.
-- **FR-003**: Ao processar um anúncio de consulta criada ou atualizada, o sistema MUST manter
-  exatamente um lembrete pendente por consulta, com instante de envio 24 horas antes da data e
-  hora da consulta.
+- **FR-002**: Ao processar um anúncio de consulta agendada ou reagendada, o sistema MUST gravar
+  uma notificação de confirmação — destinada ao endereço do paciente, contendo data, hora e nome
+  do médico — e enviá-la. A gravação MUST acontecer antes do envio, para que a confirmação tenha
+  as mesmas garantias de reenvio e de registro de falha que o lembrete.
+- **FR-003**: Ao processar um anúncio de consulta agendada ou reagendada, o sistema MUST manter
+  exatamente uma notificação pendente **do tipo lembrete** por consulta, com instante de envio
+  24 horas antes da data e hora da consulta.
 - **FR-004**: Quando a consulta estiver a menos de 24 horas, o instante de envio do lembrete
   MUST ser o momento atual, e não um instante passado.
 - **FR-005**: Ao processar um anúncio de consulta cancelada, o sistema MUST cancelar o lembrete
-  pendente daquela consulta.
-- **FR-006**: O sistema MUST verificar periodicamente (a cada minuto) os lembretes pendentes com
-  instante de envio vencido e enviá-los, marcando cada um como enviado após o envio.
-- **FR-007**: Cada lembrete MUST ser enviado no máximo uma vez.
+  pendente daquela consulta e gravar uma notificação de cancelamento para o paciente.
+- **FR-006**: O sistema MUST verificar periodicamente (a cada minuto) as notificações pendentes
+  com instante de envio vencido e enviá-las, marcando cada uma como enviada após o envio.
+- **FR-007**: Cada notificação MUST ser enviada no máximo uma vez, qualquer que seja o seu
+  tipo.
 - **FR-008**: O sistema MUST ignorar anúncio cujo identificador já foi processado, registrando
   os identificadores já processados de forma durável (idempotência).
 - **FR-009**: O sistema MUST tentar o processamento de uma mensagem até 3 vezes, com espera
@@ -153,18 +156,22 @@ que ela termina na área de mensagens com problema sem bloquear as seguintes.
   do serviço de agendamento; os anúncios MUST ficar retidos de forma durável e ser processados
   quando o serviço voltar.
 - **FR-012**: A indisponibilidade do servidor de e-mail MUST NOT derrubar o serviço de
-  notificações: o lembrete permanece pendente e é tentado de novo depois.
-- **FR-013**: Quando o paciente não tiver endereço de e-mail, o sistema MUST registrar a
-  impossibilidade de envio e marcar o anúncio como processado, sem tratá-lo como falha de
-  infraestrutura.
+  notificações: a notificação permanece pendente, com a contagem de tentativas e o motivo da
+  última falha registrados, e é tentada de novo depois.
+- **FR-013**: Quando o paciente não tiver endereço de e-mail, o sistema MUST gravar a
+  notificação em estado "sem destinatário", com o motivo registrado, e marcar o anúncio como
+  processado, sem tratá-lo como falha de infraestrutura.
 - **FR-014**: Anúncios de consulta realizada MUST ser marcados como processados sem gerar e-mail
   nem lembrete.
 
 ### Key Entities
 
-- **Lembrete**: intenção de avisar um paciente sobre uma consulta. Identificação da consulta,
-  endereço de e-mail do destinatário, instante de envio, status (PENDENTE, ENVIADO, CANCELADO).
-  No máximo um PENDENTE por consulta.
+- **Notificação**: intenção de avisar um paciente sobre uma consulta. Tipo (confirmação,
+  alteração, cancelamento, lembrete de 24 horas), canal, endereço do destinatário, instante de
+  envio, status (PENDENTE, ENVIANDO, ENVIADA, CANCELADA, SEM_DESTINATARIO, FALHA), número de
+  tentativas e motivo da última falha. O estado ENVIANDO é a reserva da notificação por uma
+  instância do serviço, e é o que impede duas instâncias de enviarem o mesmo e-mail (FR-007). Existe no máximo uma notificação PENDENTE **do tipo lembrete** por
+  consulta; os demais tipos são avisos pontuais e não têm essa restrição.
 - **Anúncio processado**: registro durável de que um anúncio, identificado unicamente, já teve
   efeito. Existe só para garantir que entrega repetida não produza efeito repetido.
 

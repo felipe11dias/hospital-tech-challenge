@@ -13,7 +13,7 @@ O projeto entrega um backend hospitalar em **três microsserviços Spring Boot**
 | Autenticação com Spring Security e acesso por perfil | Login com credenciais (HTTP Basic) que devolve um JWT assinado com RSA; regras por perfil com `@PreAuthorize` | Sprint 1 |
 | Médico vê e edita histórico; enfermeiro registra e acessa; paciente vê só as suas | Matriz de permissões (seção Especificações) transformada em testes automatizados | Sprint 1 e 2 |
 | GraphQL para histórico (todos os atendimentos ou só os futuros) | Spring for GraphQL com filtro `periodo: TODAS \| FUTURAS \| PASSADAS` | Sprint 2 e 4 |
-| Mais de um serviço (agendamento, notificações, histórico opcional) | Três serviços, cada um com seu banco PostgreSQL | Sprint 0 a 4 |
+| Mais de um serviço (agendamento, notificações, histórico opcional) | Três serviços, cada um com o seu banco: PostgreSQL no agendamento e no histórico, MongoDB nas notificações (ADR-012) | Sprint 0 a 4 |
 | Assíncrono com RabbitMQ ou Kafka | RabbitMQ: topic exchange, filas duráveis, DLQ, consumidor idempotente | Sprint 3 |
 | Documentação, collection Postman, repositório aberto | README completo, OpenAPI/GraphiQL, collection versionada, GitHub público | Sprint 6 |
 
@@ -21,7 +21,7 @@ O projeto entrega um backend hospitalar em **três microsserviços Spring Boot**
 
 SDD inverte a ordem habitual: a especificação é a fonte da verdade e o código é a forma de cumpri-la. Cada funcionalidade passa por cinco etapas, cada uma gerando um arquivo versionado no repositório.
 
-1. **Constituição** (`specs/constitution.md`): princípios que valem para o projeto inteiro (stack, padrões de código, regras de segurança, definição de pronto). Escrita uma vez, no Sprint 0.
+1. **Constituição** (`.specify/memory/constitution.md`): princípios que valem para o projeto inteiro (stack, padrões de código, regras de segurança, definição de pronto). Escrita uma vez, no Sprint 0.
 2. **Specify** (`spec.md`): o QUÊ e o PORQUÊ. Histórias de usuário, regras de negócio e critérios de aceite em Given/When/Then. Sem tecnologia.
 3. **Plan** (`plan.md`): o COMO. Contratos (schema GraphQL, eventos, tabelas), classes envolvidas, decisões técnicas.
 4. **Tasks** (`tasks.md`): lista ordenada de tarefas pequenas, cada uma ligada a um critério de aceite.
@@ -37,21 +37,27 @@ Você pode fazer isso à mão (Markdown no repositório) ou com uma ferramenta c
 
 ## Stack e decisões de arquitetura
 
+> **Este roadmap é o plano original (19/11/2026) e foi revisado em 29/11/2026.** Onde ele diverge
+> dos artefatos do repositório, quem manda são a
+> [constituição](../.specify/memory/constitution.md), as `spec.md` e os
+> [ADRs](adr/README.md) — nesta ordem. As divergências conhecidas estão marcadas ao longo do
+> texto com **(revisto)**.
+
 A stack usa Java 21 e Spring Boot 4.0.x, a geração com suporte gratuito hoje: o [Spring Boot 4.0 saiu em novembro de 2025](https://spring.io/blog/2025/11/20/spring-boot-4-0-0-available-now/), e o 3.5 [deixou de receber correções gratuitas em 30/06/2026](https://www.herodevs.com/blog-posts/spring-boot-4-0-breaking-changes-migration-guide). As aulas usam Spring Security 6.1; o Spring Boot 4 traz o Security 7, com a mesma DSL de lambdas (`SecurityFilterChain`, `authorizeHttpRequests`). Se alguma biblioteca ainda não suportar o Boot 4 na sua data, fique no 3.5.x: o código das aulas roda sem mudanças.
 
 | Camada | Escolha | Por quê (aula de origem) |
 | --- | --- | --- |
 | Linguagem e build | Java 21, Maven multi-módulo | LTS usado nas aulas; um `pom` pai com versões centralizadas |
-| Framework | Spring Boot 4.0.x (Web, Validation, Data JPA, Actuator) | Padrão do curso; o enunciado avalia “práticas com Spring Boot” |
+| Framework | **(revisto)** Spring Boot 4.2.0 (Web, Validation, Data JPA, Actuator) — o roadmap dizia 4.0.x; ver ADR-007 | Padrão do curso; o enunciado avalia “práticas com Spring Boot” |
 | Segurança | Spring Security + OAuth2 Resource Server (JWT RS256) + BCrypt | Segurança aulas 1 a 3: filtros, JWT com par de chaves, hash de senha |
 | API de consulta | Spring for GraphQL (schema-first, GraphiQL, `@BatchMapping`) | gRPC/GraphQL aulas 3 e 4: SDL, resolvers, DataLoader contra N+1 |
 | Mensageria | RabbitMQ 4 com Spring AMQP | Mensageria aulas 4 e 5: topic exchange, ack, DLQ |
-| Banco | PostgreSQL 16, um banco por serviço, migrações Flyway | Distribuídos aula 1: cada microsserviço é dono dos seus dados |
+| Banco | PostgreSQL 16 (agendamento, histórico) e MongoDB 8 (notificações), um banco por serviço; migrações Flyway e Mongock | Distribuídos aula 1: cada microsserviço é dono dos seus dados — e escolhe a tecnologia que o seu invariante pede (ADR-012) |
 | Resiliência | Resilience4j (Retry, CircuitBreaker) ou `@Retryable` do Spring 7 | Distribuídos aulas 2 e 3 |
 | Observabilidade | Actuator + Micrometer Prometheus; Grafana opcional | Distribuídos aula 4 |
 | E-mail de teste | Mailpit (SMTP falso com caixa de entrada web) | Permite demonstrar o lembrete sem enviar e-mail real |
 | Testes | JUnit 5, spring-security-test, `HttpGraphQlTester`, Testcontainers | Segurança aula 5: testes de autenticação e autorização |
-| Infra local | Docker Compose (3 serviços, 3 bancos, RabbitMQ, Mailpit) | Um `docker compose up` sobe tudo para o professor |
+| Infra local | Docker Compose (3 serviços, 3 bancos — 2 PostgreSQL e 1 MongoDB —, RabbitMQ, Mailpit) | Um `docker compose up` sobe tudo para o professor |
 
 ### Registros de decisão (ADRs)
 
@@ -63,11 +69,25 @@ Cada decisão abaixo vira um arquivo curto em `docs/adr/`. Avaliadores valorizam
 
 **ADR-003 — Histórico como modelo de leitura (CQRS leve).** O agendamento é dono das escritas. O histórico consome os mesmos eventos e mantém uma cópia otimizada para consulta via GraphQL. Isso cumpre o serviço opcional e mostra consistência eventual na prática.
 
-**ADR-004 — Publicar após o commit.** O evento sai num `@TransactionalEventListener(phase = AFTER_COMMIT)`, para nunca anunciar uma consulta que não foi gravada. Evolução opcional: padrão Transactional Outbox, que também cobre a queda do broker entre o commit e o envio.
+**ADR-004 — Publicar após o commit.** O evento sai num `@TransactionalEventListener(phase = AFTER_COMMIT)`, para nunca anunciar uma consulta que não foi gravada. A “evolução opcional” que este roadmap previa — o padrão Transactional Outbox — deixou de ser opcional e virou o ADR-009.
 
 **ADR-005 — Consumidores idempotentes.** Todo evento tem `eventId` (UUID). Cada consumidor grava os IDs processados e ignora repetições, porque o RabbitMQ garante entrega “pelo menos uma vez”.
 
-**ADR-006 — Interpretação das permissões.** “Editar histórico” significa registrar observações clínicas e marcar a consulta como realizada: só MÉDICO. “Modificar consultas” (data, médico, cancelamento) vale para MÉDICO e ENFERMEIRO. Registre essa leitura no README, porque o enunciado não detalha.
+**ADR-006 — Interpretação das permissões.** “Editar histórico” significa registrar observações clínicas e marcar a consulta como realizada: só MÉDICO. “Modificar consultas” (data, médico, cancelamento) vale para MÉDICO e ENFERMEIRO. Registre essa leitura no README, porque o enunciado não detalha. **(em revisão)** — há uma contradição no enunciado sobre quem pode *criar* consulta; enquanto ela não for decidida, vale a matriz desta página.
+
+Os seis acima são os previstos neste roadmap. Os seis seguintes nasceram depois, ao desenhar o modelo de dados, e estão em [`docs/adr/`](adr/README.md):
+
+**ADR-007 — Spring Boot 4.2.0 em vez de 4.0.x.** O GA vigente na data da ratificação, preservando a intenção declarada aqui (“a geração com suporte gratuito hoje”).
+
+**ADR-008 — Perfis por tabela de papéis.** `perfil` + `usuario_perfil`, como no projeto de referência da fase anterior, em vez de um enum em `usuario`. O “perfil único” da F1 vira um índice único, não uma restrição de estrutura.
+
+**ADR-009 — Caixa de saída transacional.** A tabela `evento_publicado` é gravada na mesma transação que altera a consulta, e a publicação lê dela. Fecha a janela entre o `COMMIT` e o `publish`, em que o fato existe e a mensagem nunca sai — sem erro em lugar nenhum.
+
+**ADR-010 — Cadastro próprio por tipo de pessoa, e autoria por referência.** Entra a tabela `enfermeiro` (o enunciado nomeia três tipos de usuário e havia cadastro para dois), e quem registrou a consulta passa a ser chave estrangeira para `usuario`, não um login copiado.
+
+**ADR-011 — Notificação tipada, e o atendimento em tabela própria.** `lembrete` vira `notificacao` com `tipo`, porque a confirmação da F4 FR-002 não tinha onde ser gravada. E `observacoes` sai de `consulta` para `atendimento`, que é a única escrita exclusiva do MÉDICO.
+
+**ADR-012 — MongoDB no serviço de notificações.** Aquele serviço nunca faz uma junção, o formato varia com o tipo, e a idempotência cabe na chave do documento. Agendamento e histórico seguem em PostgreSQL.
 
 ## Arquitetura
 
@@ -82,10 +102,10 @@ O cliente fala com dois serviços: escreve no agendamento e lê o histórico, se
 1. O enfermeiro chama `POST /auth/token` com usuário e senha (HTTP Basic) e recebe um JWT com `roles=[ENFERMEIRO]`.
 2. Envia a mutation `agendarConsulta` ao agendamento com `Authorization: Bearer <token>`.
 3. O filtro JWT valida assinatura e expiração; `@PreAuthorize` confere o perfil.
-4. O `ConsultaService` valida as regras, grava no PostgreSQL e dispara um evento interno.
-5. Após o commit, o publicador envia `consulta.criada` para a exchange `hospital.consultas`.
+4. O `ConsultaService` valida as regras e grava, na mesma transação, a consulta e a linha da caixa de saída (`evento_publicado`, ADR-009).
+5. Após o commit, o publicador envia `consulta.agendada` para a exchange `hospital.consultas` e marca a linha como publicada.
 6. A exchange roteia cópias para `notificacao.consultas` e `historico.consultas`.
-7. O serviço de notificações confere o `eventId`, envia a confirmação e agenda o lembrete; o histórico grava a cópia de leitura.
+7. O serviço de notificações confere o `eventId` no MongoDB, grava e envia a confirmação e agenda o lembrete; o histórico grava a cópia de leitura.
 8. Um `@Scheduled` envia o lembrete 24 horas antes da consulta.
 
 ### Estrutura do repositório
@@ -95,30 +115,31 @@ hospital-tech-challenge/
 ├── pom.xml                       # pom pai: versões e módulos
 ├── docker-compose.yml
 ├── README.md
+├── .specify/memory/constitution.md   # (revisto) a constituição vive aqui, não em specs/
 ├── specs/
-│   ├── constitution.md
 │   ├── 001-autenticacao/        # spec.md, plan.md, tasks.md
 │   ├── 002-agendar-consulta/
 │   ├── 003-modificar-consulta/
 │   ├── 004-notificacao/
 │   ├── 005-historico-graphql/
 │   └── 006-operabilidade/
-├── docs/adr/                     # ADR-001 ... ADR-006
+├── docs/adr/                     # ADR-001 ... ADR-012
+├── docs/db/                      # modelagem: .dbml por versão, imagens e o schema MongoDB
 ├── postman/                      # collection + ambiente
 ├── agendamento-service/
 │   └── src/main/java/br/com/fiap/hospital/agendamento/
 │       ├── config/               # SecurityConfig, RabbitConfig, GraphQlConfig
 │       ├── security/             # TokenController, UserDetailsService
 │       ├── graphql/              # controllers GraphQL, inputs, tratamento de erros
-│       ├── domain/               # Consulta, Paciente, Medico, Usuario, enums
+│       ├── domain/               # Consulta, Atendimento, Paciente, Medico, Enfermeiro, Usuario, Perfil
 │       ├── service/              # ConsultaService (regras de negócio)
 │       ├── repository/
 │       └── messaging/            # ConsultaEvent, ConsultaEventPublisher
-├── notificacao-service/          # config, messaging, domain (Lembrete), service, scheduler
+├── notificacao-service/          # config, messaging, domain (Notificacao), service, scheduler
 └── historico-service/            # config, security, messaging, graphql, domain, repository
 ```
 
-Cada serviço tem `src/main/resources/db/migration` (Flyway) e `src/main/resources/graphql` quando expõe GraphQL. O contrato do evento (`ConsultaEvent`) é duplicado como `record` em cada serviço, de propósito: compartilhar um JAR de modelo acoplaria as versões dos serviços.
+Cada serviço relacional tem `src/main/resources/db/migration` (Flyway); o de notificações tem changelogs Mongock, e todos têm `src/main/resources/graphql` quando expõem GraphQL. O contrato do evento (`ConsultaEvent`) é duplicado como `record` em cada serviço, de propósito: compartilhar um JAR de modelo acoplaria as versões dos serviços.
 
 ## Especificações
 
@@ -140,10 +161,10 @@ Regra-chave para o PACIENTE: o `pacienteId` vem do token, nunca de um argumento 
 
 ### Requisitos funcionais
 
-- **F1 Autenticação e perfis.** Usuários com perfil único (MEDICO, ENFERMEIRO, PACIENTE), senha em BCrypt, carga inicial de usuários de demonstração via Flyway.
+- **F1 Autenticação e perfis.** Usuários com perfil único (MEDICO, ENFERMEIRO, PACIENTE), senha em BCrypt, carga inicial de usuários de demonstração via Flyway. **(revisto)** O perfil é tabela de papéis, não enum (ADR-008), e cada usuário aponta para exatamente um cadastro de pessoa — paciente, médico ou enfermeiro (ADR-010).
 - **F2 Agendar consulta.** Informar paciente, médico, data e hora, motivo. Status inicial AGENDADA.
 - **F3 Modificar consulta.** Remarcar, trocar médico, cancelar; o médico também registra observações e marca REALIZADA.
-- **F4 Notificar paciente.** Ao criar ou editar: confirmação imediata. Lembrete automático 24 horas antes da consulta.
+- **F4 Notificar paciente.** Ao agendar ou reagendar: confirmação imediata. Lembrete automático 24 horas antes da consulta. Cancelamento também avisa. **(revisto)** Os quatro avisos são documentos de uma coleção só, distinguidos por `tipo` (ADR-011).
 - **F5 Histórico via GraphQL.** Listar todos os atendimentos de um paciente, só os futuros ou só os passados, com paginação.
 - **F6 Operabilidade.** Health checks, métricas, DLQ visível, collection Postman, README.
 
@@ -158,22 +179,22 @@ Regra-chave para o PACIENTE: o `pacienteId` vem do token, nunca de um argumento 
 
 **F2 Agendar consulta**
 
-- *Dado* um ENFERMEIRO autenticado, *quando* executa `agendarConsulta` com paciente e médico existentes e data futura, *então* a consulta é criada com status AGENDADA e um evento `consulta.criada` é publicado.
+- *Dado* um ENFERMEIRO autenticado, *quando* executa `agendarConsulta` com paciente e médico existentes e data futura, *então* a consulta é criada com status AGENDADA e um evento `consulta.agendada` é publicado.
 - *Dado* data no passado, *então* erro de validação `BAD_REQUEST` com a mensagem “dataHora deve ser futura” e nada é publicado.
 - *Dado* que o médico já tem consulta no mesmo horário, *então* erro de conflito e nada é gravado.
 - *Dado* um PACIENTE autenticado, *quando* tenta agendar, *então* erro `FORBIDDEN`.
 
 **F3 Modificar consulta**
 
-- *Dado* uma consulta AGENDADA, *quando* um ENFERMEIRO remarca, *então* a data muda, a versão incrementa e sai `consulta.atualizada`.
+- *Dado* uma consulta AGENDADA, *quando* um ENFERMEIRO remarca, *então* a data muda, a versão incrementa e sai `consulta.reagendada`.
 - *Dado* uma consulta CANCELADA ou REALIZADA, *quando* alguém tenta remarcar, *então* erro de regra de negócio.
 - *Dado* um ENFERMEIRO, *quando* tenta `registrarAtendimento`, *então* `FORBIDDEN`; *dado* um MÉDICO, a consulta vira REALIZADA com as observações.
 - *Dado* duas edições simultâneas, *então* a segunda falha por bloqueio otimista (`@Version`).
 
 **F4 Notificação**
 
-- *Dado* um evento `consulta.criada`, *quando* o serviço de notificações o consome, *então* envia confirmação ao e-mail do paciente e agenda um lembrete para 24 horas antes.
-- *Dado* um `consulta.atualizada` com nova data, *então* o lembrete pendente é recalculado; *dado* `consulta.cancelada`, o lembrete é cancelado.
+- *Dado* um evento `consulta.agendada`, *quando* o serviço de notificações o consome, *então* envia confirmação ao e-mail do paciente e agenda um lembrete para 24 horas antes.
+- *Dado* um `consulta.reagendada` com nova data, *então* o lembrete pendente é recalculado; *dado* `consulta.cancelada`, o lembrete é cancelado.
 - *Dado* o mesmo `eventId` entregue duas vezes, *então* só um e-mail é enviado.
 - *Dado* uma mensagem malformada ou um erro após 3 tentativas, *então* ela vai para `notificacao.consultas.dlq` e a fila principal segue andando.
 - *Dado* o serviço de notificações parado, *quando* consultas são criadas, *então* o agendamento continua respondendo e as mensagens são processadas quando ele volta.
@@ -229,8 +250,16 @@ type Consulta {
   dataHora: DateTime!
   status: StatusConsulta!
   motivo: String
-  observacoes: String
+  observacoes: String          # vem de `atendimento`, não de uma coluna de consulta (ADR-011)
+  motivoCancelamento: String
+  registradoPor: Autor!        # quem agendou (ADR-010)
   versao: Int!
+}
+
+type Autor {
+  usuarioId: ID!
+  nome: String!
+  perfil: String!
 }
 
 enum StatusConsulta { AGENDADA CANCELADA REALIZADA }
@@ -259,9 +288,17 @@ type ConsultaHistorico {
   consultaId: ID!
   dataHora: DateTime!
   status: String!
-  medicoNome: String!
+  medico: MedicoHistorico!     # resolvido em LOTE (@BatchMapping) — é o que a F5 FR-014 exige
   motivo: String
   observacoes: String
+  motivoCancelamento: String
+  registradoPorNome: String!
+}
+
+type MedicoHistorico {
+  medicoId: ID!
+  nome: String!
+  especialidade: String
 }
 ```
 
@@ -270,7 +307,7 @@ type ConsultaHistorico {
 | Item | Valor |
 | --- | --- |
 | Exchange | `hospital.consultas` (topic, durável) |
-| Routing keys | `consulta.criada`, `consulta.atualizada`, `consulta.cancelada`, `consulta.realizada` |
+| Routing keys | `consulta.agendada`, `consulta.reagendada`, `consulta.cancelada`, `consulta.realizada` |
 | Fila de notificações | `notificacao.consultas`, binding `consulta.*`, dead-letter para `notificacao.consultas.dlq` |
 | Fila do histórico | `historico.consultas`, binding `consulta.#`, dead-letter para `historico.consultas.dlq` |
 | Dead-letter exchange | `hospital.consultas.dlx` (direct) |
@@ -279,21 +316,32 @@ type ConsultaHistorico {
 ```json
 {
   "eventId": "5b0d6f3e-8a51-4f7b-9f0e-2a1c7d9e4b10",
-  "tipo": "CONSULTA_CRIADA",
+  "tipo": "CONSULTA_AGENDADA",
   "ocorridoEm": "2026-11-19T18:00:00Z",
   "consultaId": "9f1c...",
   "versao": 1,
   "pacienteId": "3a7e...",
   "pacienteNome": "Maria Souza",
   "pacienteEmail": "maria@exemplo.com",
+  "medicoId": "c42b...",
   "medicoNome": "Dr. Gregory House",
+  "medicoEspecialidade": "Clínica médica",
   "dataHora": "2026-11-25T14:30:00-03:00",
   "status": "AGENDADA",
-  "motivo": "Retorno"
+  "motivo": "Retorno",
+  "observacoes": null,
+  "motivoCancelamento": null,
+  "registradoPor": {
+    "usuarioId": "7d10...",
+    "nome": "Enf. Ana Lima",
+    "perfil": "ENFERMEIRO"
+  }
 }
 ```
 
 O evento carrega os dados que os consumidores precisam (“event-carried state transfer”), para que notificações e histórico não precisem chamar o agendamento de volta. O campo `versao` permite ao histórico ignorar eventos que cheguem fora de ordem.
+
+Três campos existem porque sem eles um consumidor ficaria sem fonte para algo que a sua própria spec exige exibir: `observacoes` (F5 FR-004), `registradoPor` (F5 FR-004, e é o que dá rastro ao “enfermeiros podem registrar consultas” do enunciado) e `medicoId`, que é a chave pela qual o histórico agrupa os médicos em lote (F5 FR-014). `observacoes` e `motivoCancelamento` vêm nulos enquanto o fato correspondente não aconteceu.
 
 ### Modelo de `spec.md` (exemplo da F2)
 
@@ -333,11 +381,13 @@ Sete sprints levam do repositório vazio à entrega; cada um começa pela spec e
 Objetivo: repositório, infraestrutura local e todas as specs escritas antes do primeiro `@Service`.
 
 - [x] Criar repositório público no GitHub com `README.md`, `.gitignore` (inclui `*.pem`) e licença
-- [x] Escrever `specs/constitution.md`: Java 21, Spring Boot 4, camadas, nomes em português para domínio, testes obrigatórios por critério de aceite
+- [x] Escrever `.specify/memory/constitution.md`: Java 21, Spring Boot 4, camadas, nomes em português para domínio, testes obrigatórios por critério de aceite
 - [x] Escrever `spec.md` de F1 a F6 a partir da seção Especificações
 - [x] Gerar os três projetos no Spring Initializr dentro de um `pom` pai multi-módulo
-- [x] `docker-compose.yml` com 3 PostgreSQL, RabbitMQ (`rabbitmq:4-management`) e Mailpit
-- [x] Registrar ADR-001 a ADR-006 em `docs/adr/`
+- [x] `docker-compose.yml` com 2 PostgreSQL, 1 MongoDB, RabbitMQ (`rabbitmq:4-management`) e Mailpit
+- [x] Registrar ADR-001 a ADR-007 em `docs/adr/`
+- [x] Modelar o banco em `docs/db/` (quatro versões `.dbml` + imagens) e registrar ADR-008 a ADR-012
+- [x] Emendar a constituição para 1.1.0, por causa da persistência poliglota (ADR-012)
 - [x] Opcional: GitHub Actions rodando `mvn verify` a cada push
 
 Pronto quando: `docker compose up` sobe a infraestrutura, os três serviços iniciam vazios e respondem em `/actuator/health`.
@@ -347,8 +397,8 @@ Pronto quando: `docker compose up` sobe a infraestrutura, os três serviços ini
 Objetivo: ninguém entra sem token, e cada perfil só faz o que a matriz permite.
 
 - [ ] `plan.md` e `tasks.md` de F1
-- [ ] Entidades `Usuario` e `Perfil` (enum MEDICO, ENFERMEIRO, PACIENTE); `Paciente` e `Medico` ligados ao usuário
-- [ ] Migração Flyway com usuários de demonstração e senhas em BCrypt
+- [ ] Entidades `Usuario`, `Perfil` e `UsuarioPerfil` (tabela de papéis, ADR-008); `Paciente`, `Medico` e `Enfermeiro`, com o `CHECK` que garante exatamente um vínculo por usuário (ADR-010)
+- [ ] Migração Flyway com os três perfis, os cadastros de pessoa e os usuários de demonstração, senhas em BCrypt
 - [ ] `UserDetailsService` lendo do banco (como o `CustomUserDetailsService` da aula 1)
 - [ ] Gerar par de chaves RSA com OpenSSL (aula 2) e carregar por variável de ambiente
 - [ ] `POST /auth/token` com HTTP Basic devolvendo JWT (`roles`, `pacienteId`, `exp`)
@@ -362,7 +412,9 @@ Pronto quando: todos os critérios de F1 passam em teste automatizado.
 Objetivo: médicos e enfermeiros criam e alteram consultas pelo GraphiQL, respeitando as regras.
 
 - [ ] `schema.graphqls` conforme o contrato; `spring.graphql.graphiql.enabled=true`
-- [ ] Entidade `Consulta` com `@Version`; repositório com busca de conflito de horário
+- [ ] Entidade `Consulta` com `@Version` e `registradoPor`; índice único **parcial** da RN2 (`WHERE status <> 'CANCELADA'`)
+- [ ] Entidade `Atendimento` (1:1 com a consulta), a única escrita exclusiva do MÉDICO (ADR-011)
+- [ ] Tabela `evento_publicado` e a varredura que publica o que ficou pendente (ADR-009)
 - [ ] `ConsultaService` com as regras RN1 a RN3 e as transições de status
 - [ ] `ConsultaGraphQlController` com `@MutationMapping`, `@QueryMapping` e `@PreAuthorize` por operação
 - [ ] `DataFetcherExceptionResolverAdapter` traduzindo exceções em `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`
@@ -377,11 +429,12 @@ Objetivo: criar ou editar uma consulta gera um e-mail visível no Mailpit, sem a
 - [ ] Declarar exchange, filas, bindings e DLQ como `@Bean` (`TopicExchange`, `QueueBuilder.durable().deadLetterExchange(...)`)
 - [ ] `Jackson2JsonMessageConverter` (ou o conversor JSON da sua versão do Spring AMQP) nos dois lados
 - [ ] Publicador no agendamento via `@TransactionalEventListener(AFTER_COMMIT)`
-- [ ] Consumidor `@RabbitListener` no serviço de notificações com tabela `evento_processado` (idempotência)
+- [ ] Consumidor `@RabbitListener` no serviço de notificações com a coleção `evento_processado` (idempotência) e `_id` derivado do evento nas notificações (ADR-012)
 - [ ] Retry do listener: 3 tentativas com backoff; depois rejeitar sem reenfileirar, indo para a DLQ
-- [ ] Entidade `Lembrete` (consultaId, email, enviarEm, status) e `@Scheduled` a cada minuto enviando os vencidos
+- [ ] Changelogs Mongock: coleções com validador `$jsonSchema`, índice único parcial do lembrete e índice TTL de `evento_processado` (ver `docs/db/notificacao-mongodb.md`)
+- [ ] Documento `Notificacao` com `tipo` (CONFIRMACAO, ALTERACAO, CANCELAMENTO, LEMBRETE_24H) e `@Scheduled` a cada minuto reivindicando os vencidos por `findOneAndUpdate` (PENDENTE → ENVIANDO)
 - [ ] Envio via `JavaMailSender` para o Mailpit
-- [ ] Testes com Testcontainers (RabbitMQ): evento consumido, duplicado ignorado, malformado na DLQ
+- [ ] Testes com Testcontainers (RabbitMQ + MongoDB): evento consumido, duplicado ignorado, malformado na DLQ, paciente sem e-mail em SEM_DESTINATARIO
 
 Pronto quando: a demonstração “agendar, ver confirmação no Mailpit, parar o serviço, agendar de novo, religar e ver o segundo e-mail chegar” funciona.
 
@@ -389,11 +442,11 @@ Pronto quando: a demonstração “agendar, ver confirmação no Mailpit, parar 
 
 Objetivo: consultas flexíveis sobre o histórico, inclusive “só as futuras”.
 
-- [ ] Consumidor de `historico.consultas` gravando `ConsultaHistorico` (upsert por `consultaId`, ignorando `versao` menor)
+- [ ] Consumidor de `historico.consultas` gravando `ConsultaHistorico`, `PacienteHistorico` e `MedicoHistorico` (upsert por identificação, ignorando `versao` menor ou igual)
 - [ ] Resource Server validando o JWT com a chave pública
 - [ ] Queries `historicoPaciente` e `minhasConsultas` com filtro `Periodo` e paginação
 - [ ] Regra do PACIENTE: `pacienteId` do token, comparação obrigatória
-- [ ] `@BatchMapping` onde houver campo relacionado, com teste que conta queries
+- [ ] `@BatchMapping` no campo `medico` de `ConsultaHistorico`, com teste que conta queries — é o que torna a F5 FR-014 verificável
 
 Pronto quando: os critérios de F5 passam e a consulta “só futuras” responde no GraphiQL.
 
@@ -604,17 +657,26 @@ public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter
 }
 ```
 
-### 4. Publicando o evento só depois do commit
+### 4. Publicando o evento só depois do commit, sem perder nenhum
+
+**(revisto)** O ADR-009 acrescentou a caixa de saída: a linha do anúncio é gravada na **mesma
+transação** do fato, e a publicação lê dela. O `AFTER_COMMIT` continua sendo o caminho rápido; a
+varredura recolhe o que ele não conseguiu publicar.
 
 ```java
 @Service
 public class ConsultaService {
     // ...
     @Transactional
-    public ConsultaView agendar(AgendarConsultaInput input, String autor) {
+    public ConsultaView agendar(AgendarConsultaInput input, Usuario autor) {
         validarConflitoDeHorario(input.medicoId(), input.dataHora());
         Consulta consulta = consultaRepository.save(Consulta.nova(input, autor));
-        eventos.publishEvent(ConsultaEvent.de(TipoEvento.CONSULTA_CRIADA, consulta));
+
+        // Mesma transação: ou os dois existem, ou nenhum dos dois.
+        var anuncio = ConsultaEvent.de(TipoEvento.CONSULTA_AGENDADA, consulta, autor);
+        caixaDeSaida.save(EventoPublicado.pendente(anuncio));
+
+        eventos.publishEvent(anuncio);
         return ConsultaView.de(consulta);
     }
 }
@@ -622,14 +684,29 @@ public class ConsultaService {
 @Component
 public class ConsultaEventPublisher {
     private final RabbitTemplate rabbitTemplate;
+    private final EventoPublicadoRepository caixaDeSaida;
 
-    public ConsultaEventPublisher(RabbitTemplate rabbitTemplate) {
+    public ConsultaEventPublisher(RabbitTemplate rabbitTemplate,
+                                  EventoPublicadoRepository caixaDeSaida) {
         this.rabbitTemplate = rabbitTemplate;
+        this.caixaDeSaida = caixaDeSaida;
     }
 
+    /** Caminho rápido: publica assim que o commit confirma. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void publicar(ConsultaEvent evento) {
+        enviar(evento.eventId(), evento);
+    }
+
+    /** Rede de segurança: o que o caminho rápido não publicou sai aqui. */
+    @Scheduled(fixedDelayString = "PT30S")
+    public void publicarPendentes() {
+        caixaDeSaida.buscarPendentes().forEach(linha -> enviar(linha.id(), linha.payload()));
+    }
+
+    private void enviar(UUID eventId, ConsultaEvent evento) {
         rabbitTemplate.convertAndSend("hospital.consultas", evento.routingKey(), evento);
+        caixaDeSaida.marcarPublicado(eventId);   // reenvio é inofensivo: consumidor idempotente
     }
 }
 ```
@@ -692,40 +769,48 @@ spring:
 @Component
 public class ConsultaEventListener {
 
-    private final EventoProcessadoRepository processados;
-    private final LembreteService lembretes;
+    private final EventoProcessadoRepository processados;   // coleção MongoDB
+    private final NotificacaoService notificacoes;
 
-    public ConsultaEventListener(EventoProcessadoRepository processados, LembreteService lembretes) {
+    public ConsultaEventListener(EventoProcessadoRepository processados,
+                                 NotificacaoService notificacoes) {
         this.processados = processados;
-        this.lembretes = lembretes;
+        this.notificacoes = notificacoes;
     }
 
     @RabbitListener(queues = "notificacao.consultas")
     @Transactional
     public void onEvento(ConsultaEvent evento) {
         if (processados.existsById(evento.eventId())) {
-            return; // entrega duplicada: ignora
+            return; // entrega duplicada: ignora (F4 FR-008)
         }
         switch (evento.tipo()) {
-            case CONSULTA_CRIADA, CONSULTA_ATUALIZADA -> lembretes.confirmarEAgendar(evento);
-            case CONSULTA_CANCELADA -> lembretes.cancelar(evento.consultaId());
-            case CONSULTA_REALIZADA -> { }
+            case CONSULTA_AGENDADA, CONSULTA_REAGENDADA -> notificacoes.confirmarEAgendar(evento);
+            case CONSULTA_CANCELADA -> notificacoes.avisarCancelamento(evento);
+            case CONSULTA_REALIZADA -> { }   // marcado como processado, sem efeito (F4 FR-014)
         }
         processados.save(new EventoProcessado(evento.eventId(), Instant.now()));
     }
 }
 
 @Component
-public class LembreteScheduler {
-    // @EnableScheduling na classe principal
+public class NotificacaoScheduler {
+    // @EnableScheduling na classe principal.
+    //
+    // (revisto) No MongoDB não há `SELECT ... FOR UPDATE SKIP LOCKED`: a reserva
+    // precisa ser um estado explícito, senão duas instâncias enviam o mesmo e-mail.
+    // `findOneAndUpdate` é atômico por documento e faz esse papel (F4 FR-007).
     @Scheduled(fixedDelayString = "PT1M")
-    @Transactional
     public void enviarVencidos() {
-        lembreteRepository.findByStatusAndEnviarEmBefore(StatusLembrete.PENDENTE, Instant.now())
-            .forEach(lembrete -> {
-                emailService.enviarLembrete(lembrete);  // com retry + circuit breaker
-                lembrete.marcarEnviado();
-            });
+        Notificacao n;
+        while ((n = notificacaoRepository.reivindicarVencida(Instant.now())) != null) {
+            try {
+                emailService.enviar(n);              // com retry + circuit breaker
+                notificacaoRepository.marcarEnviada(n.id());
+            } catch (EnvioFalhouException e) {
+                notificacaoRepository.devolverParaPendente(n.id(), e.getMessage());
+            }
+        }
     }
 }
 ```
@@ -801,8 +886,23 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       JWT_PRIVATE_KEY: file:/run/secrets/jwt_private
     depends_on: [db-agendamento, rabbitmq]
-  # notificacao-service (8082), historico-service (8083) e seus bancos seguem o mesmo padrão
+  db-notificacao:                      # (revisto) o único banco não relacional — ADR-012
+    image: mongo:8
+    environment:
+      MONGO_INITDB_DATABASE: notificacao
+  notificacao-service:
+    build: ./notificacao-service
+    ports: ["8082:8080"]
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://app:${DB_PASSWORD:-app}@db-notificacao:27017/notificacao?authSource=admin
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_MAIL_HOST: mailpit
+    depends_on: [db-notificacao, rabbitmq, mailpit]
+  # historico-service (8083) e o seu PostgreSQL seguem o padrão do agendamento
 ```
+
+O arquivo completo está em [`docker-compose.yml`](../docker-compose.yml) — este trecho é só
+para leitura.
 
 ## Testes, entregáveis e checklist final
 
@@ -815,7 +915,7 @@ A regra do SDD aqui é simples: cada critério de aceite tem pelo menos um teste
 | Unitário | JUnit 5 + Mockito + AssertJ | Regras do `ConsultaService` (data futura, conflito, transições de status), cálculo do `enviarEm` do lembrete |
 | Segurança | spring-security-test (`httpBasic`, `jwt()` do MockMvc) | Matriz de permissões inteira: uma linha da tabela, um teste por perfil |
 | GraphQL | `HttpGraphQlTester` com `@SpringBootTest` | Mutations e queries, códigos de erro, filtro FUTURAS |
-| Integração com banco | Testcontainers PostgreSQL + Flyway | Repositórios, `@Version`, migrações |
+| Integração com banco | Testcontainers PostgreSQL + Flyway, e Testcontainers MongoDB no serviço de notificações | Repositórios, `@Version`, migrações, índices |
 | Integração com broker | Testcontainers RabbitMQ + Awaitility | Evento publicado após commit, consumo, duplicado ignorado, DLQ |
 | Segurança dinâmica | OWASP ZAP baseline (Docker) | Cabeçalhos, exposição de erros, configurações inseguras |
 

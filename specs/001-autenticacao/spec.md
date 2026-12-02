@@ -143,11 +143,15 @@ dos três perfis e conferir permissão ou recusa por falta de autorização.
 - **FR-009**: O sistema MUST recusar a emissão de credencial com a mesma resposta para senha
   incorreta e usuário inexistente, sem indicar qual dos dois ocorreu.
 - **FR-010**: O sistema MUST carregar, na inicialização do ambiente de demonstração, ao menos
-  um usuário de cada perfil, com senhas documentadas no README.
+  um usuário de cada perfil — com o cadastro de pessoa correspondente (paciente, médico ou
+  enfermeiro) — e senhas documentadas no README.
 - **FR-011**: Os serviços que apenas consomem o token (histórico) MUST verificá-lo somente com
   a chave pública, sem consultar o cadastro de usuários.
 - **FR-012**: A identificação de paciente usada em qualquer decisão de acesso MUST ser lida do
   token, e MUST NOT ser aceita como argumento vindo do cliente.
+- **FR-013**: Todo usuário MUST estar vinculado a exatamente um cadastro de pessoa — Paciente,
+  Médico ou Enfermeiro — do tipo correspondente ao seu perfil, e dois usuários MUST NOT apontar
+  para o mesmo cadastro.
 
 ### Matriz de permissões
 
@@ -164,11 +168,16 @@ dos três perfis e conferir permissão ou recusa por falta de autorização.
 ### Key Entities
 
 - **Usuário**: quem acessa o sistema. Identificador de login único, hash de senha, perfil
-  único, vínculo opcional com um cadastro de paciente.
+  único e vínculo com **exatamente um** cadastro de pessoa, do tipo correspondente ao seu
+  perfil. O nome exibido vem desse cadastro, não do próprio usuário.
 - **Perfil**: papel do usuário no hospital. Valores fechados: MEDICO, ENFERMEIRO, PACIENTE.
-- **Paciente**: pessoa atendida. Nome e e-mail de contato; é o alvo das consultas e das
-  notificações. Um usuário de perfil PACIENTE aponta para exatamente um Paciente.
-- **Médico**: profissional que atende. Nome e especialidade; é quem tem agenda.
+- **Paciente**: pessoa atendida. Nome, CPF, data de nascimento, telefone e e-mail de contato;
+  é o alvo das consultas e das notificações. Um usuário de perfil PACIENTE aponta para
+  exatamente um Paciente. O e-mail é opcional (ver F4, que trata o paciente sem e-mail).
+- **Médico**: profissional que atende. Nome, CRM e especialidade; é quem tem agenda.
+- **Enfermeiro**: profissional que registra e remarca consultas. Nome e COREN. Não tem agenda
+  própria e não registra atendimento (ADR-006), mas é o autor de boa parte dos agendamentos —
+  por isso é cadastro de domínio, e não apenas um papel.
 
 ## Success Criteria *(mandatory)*
 

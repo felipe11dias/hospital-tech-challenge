@@ -1,7 +1,8 @@
 # Ambiente local completo do Tech Challenge Fase 3.
 #
-# `docker compose up --build` sobe: 3 servicos, 3 bancos PostgreSQL (um por servico, conforme o
-# Principio IV da constituicao), RabbitMQ com painel e Mailpit como SMTP de teste.
+# `docker compose up --build` sobe: 3 servicos e 3 bancos — um por servico, conforme o Principio
+# IV da constituicao: PostgreSQL no agendamento e no historico, MongoDB na notificacao (ADR-012).
+# Mais RabbitMQ com painel e Mailpit como SMTP de teste.
 #
 # Unico passo manual antes: gerar o par de chaves RSA (ver README). A chave privada entra por
 # volume e nunca e versionada (Principio III).
@@ -54,19 +55,21 @@ services:
       retries: 12
     networks: [hospital]
 
+  # Unico banco nao relacional do projeto (ADR-012): o servico de notificacoes
+  # nunca faz juncao, e a idempotencia dele cabe na chave do documento.
   db-notificacao:
-    image: postgres:16
+    image: mongo:8
     container_name: hospital-db-notificacao
     environment:
-      POSTGRES_DB: notificacao
-      POSTGRES_USER: ${DB_USER:-app}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
+      MONGO_INITDB_DATABASE: notificacao
+      MONGO_INITDB_ROOT_USERNAME: ${DB_USER:-app}
+      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD:-app}
     ports:
-      - "5434:5432"
+      - "27017:27017"
     volumes:
-      - db-notificacao-data:/var/lib/postgresql/data
+      - db-notificacao-data:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d notificacao"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -135,9 +138,7 @@ services:
     ports:
       - "8082:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db-notificacao:5432/notificacao
-      SPRING_DATASOURCE_USERNAME: ${DB_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-app}
+      SPRING_DATA_MONGODB_URI: mongodb://${DB_USER:-app}:${DB_PASSWORD:-app}@db-notificacao:27017/notificacao?authSource=admin
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}

@@ -20,15 +20,15 @@ para que o paciente seja reavisado e o histórico corrigido.
 que o enunciado chama de "modificar consultas existentes".
 
 **Independent Test**: criar uma consulta, remarcá-la como enfermeiro e verificar a nova data, a
-versão incrementada e o anúncio de alteração emitido.
+versão incrementada e o anúncio de reagendamento emitido.
 
 **Acceptance Scenarios**:
 
 1. **Given** uma consulta com status AGENDADA, **When** um ENFERMEIRO a remarca para outra data
    e hora futuras, **Then** a data e a hora mudam, a versão é incrementada e um anúncio de
-   "consulta atualizada" é emitido.
+   "consulta reagendada" é emitido.
 2. **Given** uma consulta AGENDADA, **When** um ENFERMEIRO troca o médico responsável por outro
-   existente, **Then** o médico muda, a versão é incrementada e o anúncio de alteração é
+   existente, **Then** o médico muda, a versão é incrementada e o anúncio de reagendamento é
    emitido.
 3. **Given** uma consulta AGENDADA, **When** um MÉDICO a remarca, **Then** o resultado é o
    mesmo da remarcação por enfermeiro.
@@ -147,17 +147,26 @@ a partir da mesma versão e verificar que a segunda falha.
 - **FR-009**: O sistema MUST detectar edição concorrente por controle otimista de versão e
   recusar a segunda alteração, sem perder a primeira.
 - **FR-010**: Toda alteração aceita MUST emitir exatamente um anúncio após a gravação ser
-  confirmada, com o tipo correspondente: atualizada, cancelada ou realizada.
+  confirmada, com o tipo correspondente: reagendada, cancelada ou realizada. O anúncio MUST
+  carregar também as observações clínicas e o motivo de cancelamento, porque o serviço de
+  histórico precisa exibi-los e não pode consultar o agendamento (F5 FR-004 e FR-010).
 - **FR-011**: Nenhuma alteração recusada MUST emitir anúncio nem alterar a base.
 - **FR-012**: O sistema MUST recusar, com erro de recurso não encontrado, operação sobre
   consulta inexistente ou com médico de destino inexistente.
 - **FR-013**: As transições de status permitidas MUST ser exatamente: AGENDADA → AGENDADA
   (remarcação), AGENDADA → CANCELADA, AGENDADA → REALIZADA. Nenhuma outra.
+- **FR-014**: O sistema MUST registrar, como referência ao usuário autenticado, quem cancelou a
+  consulta e qual médico registrou o atendimento, do mesmo modo que a F2 FR-012 registra quem a
+  criou.
 
 ### Key Entities
 
-- **Consulta**: a mesma de F2, agora com ciclo de vida. Ganha observações clínicas, motivo de
-  cancelamento e versão que muda a cada alteração.
+- **Consulta**: a mesma de F2, agora com ciclo de vida. Ganha motivo de cancelamento, quem
+  cancelou, e versão que muda a cada alteração.
+- **Atendimento**: o registro clínico de uma consulta que aconteceu — observações clínicas, o
+  médico que as registrou e o instante do registro. Existe no máximo um por consulta, e só
+  passa a existir quando a consulta é marcada como REALIZADA. É a única escrita exclusiva do
+  perfil MEDICO (ADR-006), e separá-la da consulta é o que torna essa exclusividade visível.
 - **Status da consulta**: AGENDADA, CANCELADA, REALIZADA — estados mutuamente exclusivos, com as
   transições fixadas em FR-013.
 

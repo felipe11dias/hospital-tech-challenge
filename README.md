@@ -22,7 +22,7 @@ produção é escrita antes da especificação que ela implementa. A governança
 | Autenticação com Spring Security e acesso por perfil | Login por HTTP Basic que devolve JWT RS256; autorização por perfil em cada operação | [F1](specs/001-autenticacao/spec.md) | 1 |
 | Médico vê e edita histórico; enfermeiro registra e acessa; paciente vê só as suas | Matriz de permissões transformada em testes automatizados | [F1](specs/001-autenticacao/spec.md), [F3](specs/003-modificar-consulta/spec.md) | 1 e 2 |
 | GraphQL para histórico (todos os atendimentos ou só os futuros) | Spring for GraphQL com filtro `periodo: TODAS \| FUTURAS \| PASSADAS` | [F5](specs/005-historico-graphql/spec.md) | 2 e 4 |
-| Mais de um serviço (agendamento, notificações, histórico opcional) | Três serviços, cada um com seu banco PostgreSQL | todas | 0 a 4 |
+| Mais de um serviço (agendamento, notificações, histórico opcional) | Três serviços, cada um com o seu banco: PostgreSQL no agendamento e no histórico, MongoDB nas notificações | todas | 0 a 4 |
 | Assíncrono com RabbitMQ ou Kafka | RabbitMQ: topic exchange, filas duráveis, DLQ, consumidor idempotente | [F4](specs/004-notificacao/spec.md) | 3 |
 | Documentação, collection Postman, repositório aberto | README, OpenAPI/GraphiQL, collection versionada, GitHub público | [F6](specs/006-operabilidade/spec.md) | 6 |
 
@@ -65,11 +65,38 @@ agendamento continua funcionando e as mensagens esperam na fila.
 2. Envia a mutation `agendarConsulta` ao agendamento com `Authorization: Bearer <token>`.
 3. O filtro valida assinatura e expiração; a autorização confere o perfil.
 4. O serviço valida as regras de negócio, grava no PostgreSQL e dispara um evento interno.
-5. **Após o commit**, o publicador envia `consulta.criada` para a exchange `hospital.consultas`.
+5. **Após o commit**, o publicador envia `consulta.agendada` para a exchange `hospital.consultas`.
 6. A exchange roteia cópias para `notificacao.consultas` e `historico.consultas`.
-7. Notificações confere o `eventId`, envia a confirmação e agenda o lembrete; o histórico grava
-   a cópia de leitura.
+7. Notificações confere o `eventId` no MongoDB, envia a confirmação e agenda o lembrete; o
+   histórico grava a cópia de leitura.
 8. Um agendador envia o lembrete 24 horas antes da consulta.
+
+### Modelo de dados
+
+Cada serviço é dono do seu banco, e nenhuma chave estrangeira atravessa a fronteira entre eles —
+o que cruza é o identificador que viaja dentro do evento. São **duas tecnologias**: PostgreSQL no
+agendamento e no histórico, MongoDB nas notificações
+([ADR-012](docs/adr/ADR-012-mongodb-no-servico-de-notificacoes.md)). O serviço de notificações
+nunca faz uma junção — os dados de que precisa chegam copiados dentro do anúncio —, e o `_id` de
+cada documento é derivado do evento, o que torna a entrega repetida inofensiva sem transação.
+
+![Modelo de dados — modelo final, três bancos](docs/db/images/v4-modelo-final.svg)
+
+A modelagem está em [`docs/db/`](docs/db/README.md), em quatro versões que acompanham as sprints
+(identidade e cadastros → agendamento → notificação → histórico), cada uma com o arquivo `.dbml`
+para abrir no [dbdiagram.io](https://dbdiagram.io/d) e a imagem correspondente.
+
+Os três tipos de usuário do enunciado têm, cada um, cadastro próprio (`paciente`, `medico`,
+`enfermeiro`), e `usuario` é só a credencial, ligada a exatamente um deles. A divisão por perfil
+segue a estrutura de papéis do projeto de referência da fase anterior (`perfil` +
+`usuario_perfil`, em vez de um enum em `usuario`). Quem registrou cada consulta é chave
+estrangeira, não login copiado; o ato clínico exclusivo do médico é a tabela `atendimento`; e o
+requisito de mensageria do enunciado tem suporte no schema, pela caixa de saída
+`evento_publicado`. As decisões estão em
+[ADR-008](docs/adr/ADR-008-perfis-por-tabela-de-papeis.md),
+[ADR-009](docs/adr/ADR-009-caixa-de-saida-no-agendamento.md),
+[ADR-010](docs/adr/ADR-010-cadastro-por-tipo-de-pessoa-e-autoria-por-referencia.md) e
+[ADR-011](docs/adr/ADR-011-notificacao-tipada-e-atendimento-em-tabela-propria.md).
 
 ## 3. Como rodar
 
@@ -118,7 +145,7 @@ seguintes, o cache do Maven já está na camada.
 | RabbitMQ (painel) | 15672 | http://localhost:15672 (guest / guest) |
 | Mailpit (caixa de entrada) | 8025 | http://localhost:8025 |
 | PostgreSQL agendamento | 5433 | — |
-| PostgreSQL notificação | 5434 | — |
+| MongoDB notificação | 27017 | — |
 | PostgreSQL histórico | 5435 | — |
 
 Para mudar usuário e senha do banco ou do broker, copie [`.env.example`](.env.example) para
@@ -170,7 +197,7 @@ estão nas specs correspondentes e no
 | Item | Valor |
 | --- | --- |
 | Exchange | `hospital.consultas` (topic, durável) |
-| Routing keys | `consulta.criada`, `consulta.atualizada`, `consulta.cancelada`, `consulta.realizada` |
+| Routing keys | `consulta.agendada`, `consulta.reagendada`, `consulta.cancelada`, `consulta.realizada` |
 | Fila de notificações | `notificacao.consultas`, binding `consulta.*`, DLQ `notificacao.consultas.dlq` |
 | Fila do histórico | `historico.consultas`, binding `consulta.#`, DLQ `historico.consultas.dlq` |
 | Dead-letter exchange | `hospital.consultas.dlx` (direct) |
@@ -194,6 +221,11 @@ Cada decisão de arquitetura tem um registro em [`docs/adr/`](docs/adr/README.md
 | [ADR-005](docs/adr/ADR-005-consumidores-idempotentes.md) | Consumidores idempotentes por `eventId` |
 | [ADR-006](docs/adr/ADR-006-interpretacao-das-permissoes.md) | Interpretação das permissões do enunciado |
 | [ADR-007](docs/adr/ADR-007-spring-boot-4-2.md) | Spring Boot 4.2.0 em vez de 4.0.x |
+| [ADR-008](docs/adr/ADR-008-perfis-por-tabela-de-papeis.md) | Perfis por tabela de papéis, com um perfil por usuário |
+| [ADR-009](docs/adr/ADR-009-caixa-de-saida-no-agendamento.md) | Caixa de saída transacional no agendamento |
+| [ADR-010](docs/adr/ADR-010-cadastro-por-tipo-de-pessoa-e-autoria-por-referencia.md) | Cadastro próprio por tipo de pessoa, e autoria por referência |
+| [ADR-011](docs/adr/ADR-011-notificacao-tipada-e-atendimento-em-tabela-propria.md) | Notificação tipada, e o atendimento em tabela própria |
+| [ADR-012](docs/adr/ADR-012-mongodb-no-servico-de-notificacoes.md) | MongoDB no serviço de notificações |
 
 ### Interpretação das permissões (importante para a avaliação)
 
@@ -252,7 +284,8 @@ hospital-tech-challenge/
 ├── .specify/memory/constitution.md   # governança do projeto (SDD)
 ├── specs/                       # F1 a F6: spec.md + checklists
 ├── docs/
-│   ├── adr/                     # ADR-001 ... ADR-007
+│   ├── adr/                     # ADR-001 ... ADR-012
+│   ├── db/                      # modelagem: .dbml por versão, imagens e o schema MongoDB
 │   ├── aulas/                   # material de apoio das aulas
 │   ├── desafio/                 # enunciado da Fase 3
 │   └── sprints/                 # relatórios por sprint

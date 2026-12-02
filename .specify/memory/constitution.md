@@ -1,5 +1,22 @@
 <!--
 SYNC IMPACT REPORT — material de revisão humana, remover antes do merge definitivo
+
+EMENDA 1.0.0 → 1.1.0 (29/11/2026)
+Tipo de bump: MINOR — ampliação material de orientação, sem remover nem redefinir princípio.
+Motivo: o projeto passa a ser poliglota na persistência. O banco de notificações deixa de ser
+PostgreSQL e passa a ser MongoDB; agendamento e histórico seguem em PostgreSQL, cada um com o
+seu banco. Registrado em docs/adr/ADR-012.
+Alterado:
+- IV. Autonomia de Serviço e Dados — "próprio banco PostgreSQL ... migrações Flyway" passa a
+  "próprio banco ... migrações versionadas", neutro quanto à tecnologia. A regra que importa
+  (nenhum serviço lê o dado de outro; integração só por evento) fica intacta.
+- Stack Obrigatória — a linha "Banco" passa a nomear as duas tecnologias, e uma linha nova
+  separa as ferramentas de migração.
+Não alterado: os sete princípios, a definição de pronto e a governança.
+Artefatos a conferir: docs/db/README.md, docs/db/notificacao-mongodb.md, README.md,
+docker-compose.yml e a migração Flyway do notificacao-service (que deixa de fazer sentido).
+
+RATIFICAÇÃO INICIAL
 Mudança de versão: (template não preenchido) → 1.0.0
 Tipo de bump: ratificação inicial (nenhuma governança anterior existia)
 
@@ -70,9 +87,11 @@ pode ser versionado; `*.pem` e `.env` ficam no `.gitignore`.
 
 ### IV. Autonomia de Serviço e Dados
 
-Cada serviço MUST ter seu próprio banco PostgreSQL, com schema evoluído exclusivamente por
-migrações Flyway. Nenhum serviço pode ler ou escrever tabela de outro serviço, nem compartilhar
-conexão de banco. A integração entre serviços MUST acontecer somente por eventos RabbitMQ. O
+Cada serviço MUST ter seu próprio banco, em container próprio, com schema evoluído
+exclusivamente por migrações versionadas, guardadas no repositório — Flyway nos bancos
+relacionais, Mongock no MongoDB. Nenhum serviço pode ler ou escrever dado de outro serviço, nem
+compartilhar conexão de banco. A escolha da tecnologia de cada banco é livre e MUST ser
+justificada em ADR; o que não é negociável é a fronteira. A integração entre serviços MUST acontecer somente por eventos RabbitMQ. O
 contrato de evento MUST ser duplicado como `record` dentro de cada serviço; compartilhar um JAR
 de modelo é proibido, porque acoplaria o ciclo de release dos serviços.
 
@@ -116,7 +135,8 @@ em `docs/adr/`; decisão sem ADR é decisão não tomada.
 | Segurança | Spring Security + OAuth2 Resource Server (JWT RS256) + BCrypt |
 | API de consulta | Spring for GraphQL, schema-first, GraphiQL em local |
 | Mensageria | Spring AMQP com RabbitMQ 4 (topic exchange, filas duráveis, DLQ) |
-| Banco | PostgreSQL 16, um banco por serviço, migrações Flyway |
+| Banco | PostgreSQL 16 (agendamento, histórico) · MongoDB 8 (notificações) — um banco por serviço |
+| Migrações de schema | Flyway (PostgreSQL) · Mongock (MongoDB) |
 | Resiliência | Resilience4j (Retry, CircuitBreaker) |
 | Observabilidade | Actuator + Micrometer Prometheus |
 | E-mail de teste | Mailpit (SMTP falso com caixa de entrada web) |
@@ -168,4 +188,4 @@ para esclarecimento, redação ou correção sem efeito semântico.
 conferida contra esta constituição, princípio por princípio. Violação encontrada em revisão
 bloqueia o fechamento do sprint até ser corrigida ou explicitamente emendada aqui.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-23
+**Version**: 1.1.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-29

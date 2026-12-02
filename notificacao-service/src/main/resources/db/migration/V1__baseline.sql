@@ -5,6 +5,9 @@
 -- constituicao (nenhum codigo de producao antes da spec que o implementa).
 --
 -- As tabelas de dominio entram nas migracoes das suas proprias sprints:
---   V2 — lembrete, evento_processado (F4, Sprint 3)
+--   NADA. Este servico deixou de ser relacional: o banco dele e MongoDB (ADR-012),
+--   e o schema passa a ser changelog Mongock. Este arquivo, e a dependencia do
+--   Flyway neste modulo, saem na Sprint 3.
+--   Schema das colecoes: docs/db/notificacao-mongodb.md
 
 SELECT 1;

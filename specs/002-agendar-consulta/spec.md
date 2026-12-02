@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Médicos e enfermeiros registram novas consultas informando paciente, médico, data e hora e motivo. A consulta nasce com status AGENDADA. A data precisa ser futura, o médico não pode ter duas consultas no mesmo horário e paciente não agenda. Cada consulta criada anuncia o fato para o resto do sistema."
+**Input**: User description: "Médicos e enfermeiros registram novas consultas informando paciente, médico, data e hora e motivo. A consulta nasce com status AGENDADA. A data precisa ser futura, o médico não pode ter duas consultas no mesmo horário e paciente não agenda. Cada consulta agendada anuncia o fato para o resto do sistema."
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -20,13 +20,13 @@ e o sistema anuncia o agendamento para que o paciente seja avisado e o históric
 modificar ou consultar no histórico.
 
 **Independent Test**: autenticar um enfermeiro, agendar uma consulta e verificar que ela existe
-com status AGENDADA e que o anúncio de criação foi emitido. Entrega valor completo por si.
+com status AGENDADA e que o anúncio de agendamento foi emitido. Entrega valor completo por si.
 
 **Acceptance Scenarios**:
 
 1. **Given** um ENFERMEIRO autenticado e um paciente e um médico existentes, **When** agenda
    uma consulta para uma data e hora futuras, **Then** a consulta é criada com status AGENDADA,
-   com os dados informados, e um anúncio de "consulta criada" é emitido.
+   com os dados informados, e um anúncio de "consulta agendada" é emitido.
 2. **Given** um MÉDICO autenticado, **When** agenda uma consulta válida, **Then** a consulta é
    criada da mesma forma.
 3. **Given** uma consulta recém-criada, **When** ela é consultada pelo seu identificador,
@@ -112,15 +112,18 @@ autorização, com a base inalterada.
 - **FR-008**: Quando qualquer regra for violada, o sistema MUST NOT persistir nada e MUST NOT
   emitir nenhum anúncio.
 - **FR-009**: Após a consulta estar efetivamente gravada, o sistema MUST emitir exatamente um
-  anúncio de "consulta criada", contendo identificador único do anúncio, identificador e versão
-  da consulta, dados do paciente (identificação, nome e e-mail), nome do médico, data e hora,
-  status e motivo.
+  anúncio de "consulta agendada", contendo identificador único do anúncio, identificador e versão
+  da consulta, dados do paciente (identificação, nome e e-mail), dados do médico (identificação
+  e nome), data e hora, status, motivo e quem registrou a consulta (identificação, nome e
+  perfil). O anúncio MUST carregar tudo o que os consumidores precisam exibir, porque nenhum
+  deles pode consultar o agendamento de volta.
 - **FR-010**: O anúncio MUST NOT ser emitido antes da gravação ser confirmada, para nunca
   anunciar uma consulta que não existe.
 - **FR-011**: O sistema MUST permitir consultar uma consulta pelo seu identificador, devolvendo
   os dados do paciente e do médico, sem expor dados internos de persistência.
-- **FR-012**: O sistema MUST registrar quem criou a consulta (usuário autenticado), para
-  auditoria.
+- **FR-012**: O sistema MUST registrar quem criou a consulta como **referência ao usuário**
+  autenticado — recuperável por junção, e não como cópia do texto do login — para que o
+  histórico possa exibir qual profissional registrou o agendamento.
 
 ### Regras de negócio
 
@@ -131,8 +134,12 @@ autorização, com a base inalterada.
 ### Key Entities
 
 - **Consulta**: encontro marcado entre um paciente e um médico. Data e hora, status (AGENDADA,
-  CANCELADA, REALIZADA), motivo, observações clínicas (preenchidas só em F3), versão para
-  controle de edição concorrente, autor da criação.
+  CANCELADA, REALIZADA), motivo, versão para controle de edição concorrente e referência ao
+  usuário que a registrou. As observações clínicas não ficam aqui: são o Atendimento, entidade
+  própria de F3.
+- **Anúncio pendente**: anúncio gravado na mesma transação do fato que o originou e publicado
+  depois, para que nenhum fato gravado deixe de ser anunciado (ADR-009). Identificação do
+  anúncio, tipo, conteúdo, instante do fato e instante da publicação.
 - **Paciente**: pessoa atendida (definido em F1). Fornece nome e e-mail usados no anúncio.
 - **Médico**: profissional com agenda (definido em F1). É o dono do horário disputado pela RN2.
 
@@ -147,7 +154,7 @@ autorização, com a base inalterada.
 - **SC-003**: Em 100% das tentativas inválidas (data passada, conflito, paciente ou médico
   inexistente), a contagem de consultas na base permanece inalterada e nenhum anúncio é
   emitido.
-- **SC-004**: Para toda consulta criada com sucesso, existe exatamente um anúncio de criação —
+- **SC-004**: Para toda consulta criada com sucesso, existe exatamente um anúncio de agendamento —
   nunca zero, nunca dois.
 - **SC-005**: A mensagem de erro devolvida identifica a regra violada e não contém rastro de
   pilha nem detalhe interno de implementação.
