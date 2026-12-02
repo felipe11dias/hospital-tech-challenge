@@ -5,6 +5,6 @@
 -- constituicao (nenhum codigo de producao antes da spec que o implementa).
 --
 -- As tabelas de dominio entram nas migracoes das suas proprias sprints:
---   V2 — consulta_historico (F5, Sprint 4)
+--   V2 — paciente_historico, medico_historico, consulta_historico (F5, Sprint 4)
 
 SELECT 1;

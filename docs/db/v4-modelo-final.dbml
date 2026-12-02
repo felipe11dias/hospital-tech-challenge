@@ -1,0 +1,493 @@
+// ============================================================================
+// Sistema Hospitalar — Tech Challenge Fase 3
+// Modelo de dados · VERSAO 4 — MODELO FINAL (os tres bancos)
+//
+// Escopo: versao 3 + F5 (specs/005-historico-graphql, Sprint 4). MODELO FINAL.
+// Bancos: agendamento, notificacao, historico — um por servico (Principio IV).
+// Migracoes correspondentes:
+//   agendamento  V2__identidade_e_cadastros.sql, V3__consulta_e_atendimento.sql,
+//                V4__evento_publicado.sql
+//   notificacao  MongoDB (Mongock) — ver docs/db/notificacao-mongodb.md
+//   historico    V2__historico_de_consultas.sql
+//
+// Abrir em https://dbdiagram.io/d  →  Import  →  From DBML  →  colar este arquivo.
+// Gerado em imagem por: python docs/db/tools/dbml_para_svg.py
+// ============================================================================
+
+Project hospital_final {
+  database_type: 'PostgreSQL + MongoDB'
+  Note: '''
+  Entra o segundo banco. ATENCAO AO LER O DIAGRAMA: os grupos de tabelas sao
+  bancos distintos, em containers distintos, e NEM TODOS SAO RELACIONAIS: o de
+  notificacao e MongoDB (ADR-012), e as caixas dele sao colecoes — o schema
+  real esta em docs/db/notificacao-mongodb.md. O Principio IV proibe um
+  servico ler o dado de outro, entao NAO EXISTE chave estrangeira entre os
+  grupos.
+
+  O que atravessa a fronteira e o UUID que viaja dentro do anuncio do
+  RabbitMQ: `consulta.id`, `paciente.id` e `medico.id` reaparecem como UUID
+  solto em `notificacao.consulta_id`, `consulta_historico.consulta_id`,
+  `paciente_historico.paciente_id` e `medico_historico.medico_id`. As linhas
+  tracejadas desses vinculos logicos estao desenhadas na imagem, nao aqui —
+  uma `Ref` em DBML geraria uma FK que o schema real nao pode ter.
+
+  Consequencia aceita, e nao efeito colateral esquecido: o historico pode
+  guardar a consulta de um paciente que o agendamento removeu. Nao ha cascade
+  entre servicos; a copia de leitura e eventualmente consistente por desenho
+  (ADR-003).
+  '''
+}
+
+// ----------------------------------------------------------------------------
+// Dominios fechados — no PostgreSQL viram VARCHAR + CHECK
+// ----------------------------------------------------------------------------
+
+Enum nome_perfil {
+  ROLE_MEDICO
+  ROLE_ENFERMEIRO
+  ROLE_PACIENTE
+}
+
+Enum status_consulta {
+  AGENDADA
+  CANCELADA
+  REALIZADA
+}
+
+Enum tipo_evento {
+  CONSULTA_AGENDADA
+  CONSULTA_REAGENDADA
+  CONSULTA_CANCELADA
+  CONSULTA_REALIZADA
+}
+
+Enum status_publicacao {
+  PENDENTE
+  PUBLICADO
+}
+
+Enum tipo_notificacao {
+  CONFIRMACAO
+  ALTERACAO
+  CANCELAMENTO
+  LEMBRETE_24H
+}
+
+Enum status_notificacao {
+  PENDENTE
+  ENVIANDO
+  ENVIADA
+  CANCELADA
+  SEM_DESTINATARIO
+  FALHA
+}
+
+// ----------------------------------------------------------------------------
+// Identidade e cadastros (F1) — iguais a versao 1
+// ----------------------------------------------------------------------------
+
+Table perfil {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  nome            nome_perfil  [not null, unique]
+  descricao       varchar(120) [not null]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  Note: 'Tres linhas por carga inicial. `nome` e a authority com prefixo ROLE_; o claim `roles` do JWT carrega o nome sem o prefixo (ADR-002).'
+}
+
+Table usuario {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  login           varchar(60)  [not null, unique]
+  senha_hash      varchar(255) [not null, note: 'Somente BCrypt']
+  paciente_id     uuid         [null]
+  medico_id       uuid         [null]
+  enfermeiro_id   uuid         [null]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  indexes {
+    (paciente_id)   [unique, name: 'uk_usuario_paciente']
+    (medico_id)     [unique, name: 'uk_usuario_medico']
+    (enfermeiro_id) [unique, name: 'uk_usuario_enfermeiro']
+  }
+
+  Note: '''
+  Credencial de acesso. Nao tem coluna `nome`: o nome vem do cadastro de
+  pessoa apontado por um dos tres vinculos, que e a unica fonte dele.
+
+  Exatamente um dos tres vinculos e preenchido (F1 FR-013). Nao cabe em DBML:
+
+      ALTER TABLE usuario ADD CONSTRAINT ck_usuario_uma_pessoa
+          CHECK (num_nonnulls(paciente_id, medico_id, enfermeiro_id) = 1);
+  '''
+}
+
+Table usuario_perfil {
+  usuario_id uuid [not null]
+  perfil_id  uuid [not null]
+
+  indexes {
+    (usuario_id, perfil_id) [pk]
+    (usuario_id) [unique, name: 'uk_usuario_perfil_usuario']
+    (perfil_id)  [name: 'ix_usuario_perfil_perfil']
+  }
+
+  Note: 'Perfil unico por usuario (F1 FR-001) garantido pelo indice unico em usuario_id (ADR-008).'
+}
+
+Table paciente {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  nome            varchar(120) [not null]
+  cpf             varchar(11)  [not null, unique]
+  data_nascimento date         [not null]
+  telefone        varchar(20)  [null]
+  email           varchar(255) [null, note: 'Anulavel: a F4 FR-013 trata o paciente sem e-mail']
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  Note: 'O `id` e o `pacienteId` que viaja no JWT, nos eventos e nas queries do historico.'
+}
+
+Table medico {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  nome            varchar(120) [not null]
+  crm             varchar(20)  [not null, unique]
+  especialidade   varchar(80)  [not null]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  Note: 'Profissional com agenda: e o dono do horario disputado pela RN2 da F2.'
+}
+
+Table enfermeiro {
+  id              uuid         [pk, default: `gen_random_uuid()`]
+  nome            varchar(120) [not null]
+  coren           varchar(20)  [not null, unique]
+  created_at      timestamptz  [not null]
+  last_updated_at timestamptz  [not null]
+  created_by      varchar(60)  [not null]
+  last_updated_by varchar(60)  [not null]
+
+  Note: 'Nao tem agenda e nao registra atendimento (ADR-006); e o autor de boa parte dos agendamentos (ADR-010).'
+}
+
+// ----------------------------------------------------------------------------
+// Agendamento (F2) e ciclo de vida (F3)
+// ----------------------------------------------------------------------------
+
+Table consulta {
+  id                        uuid            [pk, default: `gen_random_uuid()`]
+  paciente_id               uuid            [not null]
+  medico_id                 uuid            [not null]
+  data_hora                 timestamptz     [not null]
+  status                    status_consulta [not null, default: 'AGENDADA']
+  motivo                    varchar(500)    [null, note: 'Motivo do agendamento, informado por quem registra']
+  versao                    integer         [not null, default: 1]
+  registrado_por_usuario_id uuid            [not null]
+  cancelado_por_usuario_id  uuid            [null]
+  cancelado_em              timestamptz     [null]
+  motivo_cancelamento       varchar(500)    [null]
+  created_at                timestamptz     [not null]
+  last_updated_at           timestamptz     [not null]
+
+  indexes {
+    (medico_id, data_hora)      [name: 'ix_consulta_agenda_medico']
+    (paciente_id, data_hora)    [name: 'ix_consulta_paciente']
+    (status)                    [name: 'ix_consulta_status']
+    (registrado_por_usuario_id) [name: 'ix_consulta_registrado_por']
+  }
+
+  Note: '''
+  RN2 (um medico nao tem dois horarios iguais) no banco, via indice unico
+  PARCIAL — que o DBML nao representa:
+
+      CREATE UNIQUE INDEX uk_consulta_agenda_medico
+          ON consulta (medico_id, data_hora)
+       WHERE status <> 'CANCELADA';
+
+  Sem o WHERE, remarcar alguem para um horario que ja teve uma consulta
+  cancelada passa a dar erro de conflito.
+
+  `registrado_por_usuario_id` e a F2 FR-012: quem registrou e uma REFERENCIA,
+  nao a copia do login. E o que permite ao historico mostrar que foi um
+  enfermeiro quem agendou (ADR-010). Por isso esta tabela nao tem
+  `created_by`/`last_updated_by`: seria o mesmo fato com dois nomes e duas
+  chances de divergir.
+
+  `versao` serve a duas garantias com um numero so: o controle otimista da F3
+  (FR-008, FR-009) e o descarte de evento fora de ordem no historico
+  (F5 FR-012).
+
+  As observacoes clinicas NAO estao aqui — ver `atendimento`.
+  '''
+}
+
+Table atendimento {
+  consulta_id   uuid        [pk, note: 'PK = FK: no maximo um atendimento por consulta']
+  medico_id     uuid        [not null, note: 'Quem registrou; so perfil MEDICO (F3 FR-003)']
+  observacoes   text        [not null, note: 'Obrigatoria para marcar REALIZADA (F3 FR-007)']
+  registrado_em timestamptz [not null]
+
+  Note: '''
+  O registro clinico da consulta que aconteceu. Em tabela propria, e nao como
+  coluna de `consulta`, porque e a UNICA escrita exclusiva do perfil MEDICO
+  (ADR-006): separada, a exclusividade fica visivel no schema, em vez de
+  viver so no @PreAuthorize.
+
+  A linha nasce junto da transicao para REALIZADA e nao e reescrita (F3 trata
+  corrigir observacao depois como fora de escopo).
+  '''
+}
+
+// ----------------------------------------------------------------------------
+// Caixa de saida (ADR-009) — o requisito 4 do enunciado no schema
+// ----------------------------------------------------------------------------
+
+Table evento_publicado {
+  id           uuid              [pk, note: 'E o `eventId` que viaja na mensagem (F4 FR-008)']
+  tipo         tipo_evento       [not null]
+  consulta_id  uuid              [not null]
+  versao       integer           [not null]
+  payload      jsonb             [not null, note: 'O anuncio inteiro, como vai para o broker']
+  ocorrido_em  timestamptz       [not null]
+  publicado_em timestamptz       [null]
+  tentativas   integer           [not null, default: 0]
+  status       status_publicacao [not null, default: 'PENDENTE']
+
+  indexes {
+    (status, ocorrido_em) [name: 'ix_evento_publicado_varredura']
+    (consulta_id)         [name: 'ix_evento_publicado_consulta']
+  }
+
+  Note: '''
+  Caixa de saida (outbox). A linha e gravada na MESMA transacao que altera a
+  consulta; a publicacao no RabbitMQ acontece depois, lendo daqui.
+
+  O requisito 4 do enunciado manda o agendamento avisar o servico de
+  notificacoes a cada consulta criada ou editada. Publicar apos o commit
+  (ADR-004) cumpre a parte facil — nunca anunciar o que nao foi gravado — e
+  deixa a outra em aberto: se o processo cai entre o commit e o publish, o
+  fato existe e a mensagem nunca sai, sem erro em lugar nenhum. Com esta
+  tabela o evento fica PENDENTE e sai na proxima varredura (ADR-009).
+
+  E o espelho de `evento_processado`, no banco de notificacoes: um registra o
+  que saiu, o outro o que entrou.
+  '''
+}
+
+
+// ============================================================================
+// BANCO 2 — notificacao  (notificacao-service · consumidor de eventos)
+// ============================================================================
+
+Table notificacao {
+  _id              string             [pk, note: 'eventId:tipo — a chave natural que torna a entrega repetida inofensiva']
+  consultaId       uuid               [not null, note: 'Vinculo LOGICO com agendamento.consulta.id — bancos distintos']
+  tipo             tipo_notificacao   [not null]
+  canal            string             [not null, note: 'So EMAIL neste escopo']
+  destinatario     string             [null, note: 'Ausente quando o paciente nao tem e-mail (F4 FR-013)']
+  pacienteNome     string             [not null]
+  dataHoraConsulta date               [not null]
+  medicoNome       string             [not null]
+  enviarEm         date               [not null]
+  status           status_notificacao [not null]
+  enviadaEm        date               [null]
+  tentativas       int                [not null]
+  motivoFalha      string             [null]
+  criadoEm         date               [not null]
+  atualizadoEm     date               [not null]
+
+  indexes {
+    (status, enviarEm) [name: 'ix_notificacao_varredura']
+    (consultaId)       [unique, name: 'uk_notificacao_lembrete_pendente']
+    (tipo)             [name: 'ix_notificacao_tipo']
+  }
+
+  Note: '''
+  COLECAO MongoDB, nao tabela. Os tipos aqui estao na notacao do diagrama; o
+  schema real, com validador JSON Schema e indices, esta em
+  docs/db/notificacao-mongodb.md.
+
+  Uma intencao de avisar o paciente, para os quatro tipos — e nao so para o
+  lembrete de 24 horas. A F4 FR-002 manda enviar uma CONFIRMACAO a cada
+  consulta criada ou editada, e sem documento proprio essa confirmacao ficava
+  fora de todas as garantias do servico (ADR-011).
+
+  `_id` e derivado do fato, e e o que substitui a transacao: entrega repetida
+  bate chave duplicada e e descartada, sem precisar que os dois efeitos de um
+  mesmo anuncio sejam atomicos entre si (ADR-012). Sao duas convencoes —
+  `eventId:tipo` nos avisos pontuais, `lembrete:consultaId` no lembrete, que e
+  reescrito em vez de recriado a cada remarcacao.
+
+  O indice unico e PARCIAL e vale so para o lembrete — duas remarcacoes devem
+  mesmo gerar duas notificacoes de ALTERACAO:
+
+      { consultaId: 1 }, unique,
+      partialFilterExpression: { tipo: 'LEMBRETE_24H', status: 'PENDENTE' }
+
+  `status` cobre os dois desfechos que nao sao sucesso nem espera:
+  SEM_DESTINATARIO (F4 FR-013, com o motivo em `motivoFalha`, e nao e falha de
+  infraestrutura) e FALHA (tentativas esgotadas).
+
+  `pacienteNome`, `dataHoraConsulta` e `medicoNome` sao copias vindas do
+  anuncio: 24 horas depois, ao montar o e-mail, este servico nao pode
+  consultar o agendamento (Principio IV).
+  '''
+}
+
+Table evento_processado {
+  _id          uuid        [pk, note: 'E o eventId do anuncio']
+  tipo         tipo_evento [not null]
+  consultaId   uuid        [not null]
+  ocorridoEm   date        [not null]
+  processadoEm date        [not null, note: 'Campo do indice TTL']
+
+  indexes {
+    (consultaId)   [name: 'ix_evento_processado_consulta']
+    (processadoEm) [name: 'ttl_evento_processado']
+  }
+
+  Note: '''
+  COLECAO MongoDB. Idempotencia do consumidor (F4 FR-008).
+
+  Existe apesar do `_id` de `notificacao` porque nem todo anuncio produz
+  notificacao: a F4 FR-014 manda marcar como processado o anuncio de consulta
+  realizada, que nao gera e-mail nem lembrete. Sem este documento, um anuncio
+  sem efeito seria reprocessado para sempre.
+
+  As duas protecoes se complementam: este documento barra o anuncio, e o `_id`
+  de `notificacao` barra o efeito. E por isso que o TTL e seguro — se um
+  anuncio muito antigo for reentregue depois do expurgo, o efeito ainda bate
+  chave duplicada.
+
+      { processadoEm: 1 }, expireAfterSeconds: 2592000   // 30 dias
+
+  O expurgo era limitacao conhecida enquanto o banco era relacional; aqui o
+  servidor varre sozinho (ADR-012).
+  '''
+}
+
+
+// ============================================================================
+// BANCO 3 — historico  (historico-service · modelo de leitura, CQRS leve)
+// ============================================================================
+
+Table paciente_historico {
+  paciente_id   uuid         [pk, note: 'Vinculo LOGICO com agendamento.paciente.id — sem FK']
+  nome          varchar(120) [not null]
+  atualizado_em timestamptz  [not null]
+
+  Note: 'Copia de leitura do paciente, alimentada pelos anuncios. Existe para que o historico nao precise do cadastro do agendamento (F5 FR-010).'
+}
+
+Table medico_historico {
+  medico_id     uuid         [pk, note: 'Vinculo LOGICO com agendamento.medico.id — sem FK']
+  nome          varchar(120) [not null]
+  especialidade varchar(80)  [null]
+  atualizado_em timestamptz  [not null]
+
+  Note: '''
+  Copia de leitura do medico. E a entidade relacionada que a F5 FR-014 manda
+  resolver em lote: com o nome do medico copiado dentro de cada linha de
+  consulta, como estava antes, nao havia nada para um DataLoader agrupar e o
+  requisito ficava sem objeto.
+  '''
+}
+
+Table consulta_historico {
+  consulta_id         uuid            [pk, note: 'PK = identificacao da consulta: o upsert do F5 FR-011 e por ela']
+  paciente_id         uuid            [not null, note: 'Comparado ao claim pacienteId do JWT (F5 FR-006/FR-007)']
+  medico_id           uuid            [not null]
+  data_hora           timestamptz     [not null]
+  status              status_consulta [not null]
+  motivo              varchar(500)    [null]
+  observacoes         text            [null, note: 'Observacoes clinicas; chegam no anuncio de consulta realizada']
+  registrado_por_nome varchar(120)    [not null]
+  motivo_cancelamento varchar(500)    [null]
+  versao              integer         [not null, note: 'Anuncio com versao <= esta e descartado (F5 FR-012)']
+  ultimo_evento_id    uuid            [not null]
+  atualizado_em       timestamptz     [not null]
+
+  indexes {
+    (paciente_id, data_hora) [name: 'ix_historico_paciente_data']
+    (paciente_id, status)    [name: 'ix_historico_paciente_status']
+    (medico_id)              [name: 'ix_historico_medico']
+  }
+
+  Note: '''
+  Copia de leitura, desenhada para as queries da F5: uma linha por consulta,
+  qualquer que seja o numero de anuncios recebidos (FR-011). O filtro por
+  periodo (TODAS/FUTURAS/PASSADAS) com ordenacao e paginacao sai de
+  `ix_historico_paciente_data`, sem juncao.
+
+  `observacoes` so tem como ser preenchida porque o anuncio passou a
+  carrega-la (F3 FR-010). Antes, a F5 FR-004 mandava exibir a observacao
+  clinica, a FR-010 proibia perguntar ao agendamento, e o anuncio nao a
+  trazia: a coluna era impreenchivel.
+
+  `registrado_por_nome` e o nome, nao o id: e para exibir, e o historico nao
+  tem cadastro de usuarios (F5 FR-013). E o que da rastro ao "enfermeiros
+  podem registrar consultas" do enunciado.
+
+  Este banco NAO tem `evento_processado`: aqui a idempotencia e natural
+  (upsert por `consulta_id` mais descarte por `versao`), conforme ADR-005.
+  '''
+}
+
+// ----------------------------------------------------------------------------
+// Relacionamentos — nenhum atravessa a fronteira entre bancos
+// ----------------------------------------------------------------------------
+
+Ref fk_usuario_perfil_usuario:    usuario_perfil.usuario_id          > usuario.id    [delete: cascade]
+Ref fk_usuario_perfil_perfil:     usuario_perfil.perfil_id           > perfil.id     [delete: restrict]
+Ref fk_usuario_paciente:          usuario.paciente_id                - paciente.id   [delete: restrict]
+Ref fk_usuario_medico:            usuario.medico_id                  - medico.id     [delete: restrict]
+Ref fk_usuario_enfermeiro:        usuario.enfermeiro_id              - enfermeiro.id [delete: restrict]
+Ref fk_consulta_paciente:         consulta.paciente_id               > paciente.id   [delete: restrict]
+Ref fk_consulta_medico:           consulta.medico_id                 > medico.id     [delete: restrict]
+Ref fk_consulta_registrado_por:   consulta.registrado_por_usuario_id > usuario.id    [delete: restrict]
+Ref fk_consulta_cancelado_por:    consulta.cancelado_por_usuario_id  > usuario.id    [delete: restrict]
+Ref fk_atendimento_consulta:      atendimento.consulta_id            - consulta.id   [delete: cascade]
+Ref fk_atendimento_medico:        atendimento.medico_id              > medico.id     [delete: restrict]
+Ref fk_evento_publicado_consulta: evento_publicado.consulta_id       > consulta.id   [delete: cascade]
+
+TableGroup banco_agendamento {
+  perfil
+  usuario
+  usuario_perfil
+  paciente
+  medico
+  enfermeiro
+  consulta
+  atendimento
+  evento_publicado
+
+  Note: 'Container hospital-db-agendamento · POSTGRES_DB=agendamento'
+}
+
+Ref fk_historico_paciente: consulta_historico.paciente_id > paciente_historico.paciente_id [delete: restrict]
+Ref fk_historico_medico:   consulta_historico.medico_id   > medico_historico.medico_id     [delete: restrict]
+
+TableGroup banco_notificacao {
+  notificacao
+  evento_processado
+
+  Note: 'Container hospital-db-notificacao · MongoDB · base notificacao'
+}
+
+TableGroup banco_historico {
+  paciente_historico
+  medico_historico
+  consulta_historico
+
+  Note: 'Container hospital-db-historico · POSTGRES_DB=historico'
+}

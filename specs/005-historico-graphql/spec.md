@@ -66,7 +66,7 @@ histórico de outra identificação de paciente (recusa), sem precisar de nenhum
 
 ### User Story 3 - Histórico acompanha o agendamento sozinho (Priority: P1)
 
-O histórico se mantém atualizado reagindo aos anúncios do agendamento: consulta criada aparece,
+O histórico se mantém atualizado reagindo aos anúncios do agendamento: consulta agendada aparece,
 consulta remarcada aparece com a nova data, consulta cancelada ou realizada aparece com o novo
 status. Ninguém precisa copiar dados manualmente, e o histórico não pergunta nada ao
 agendamento.
@@ -74,15 +74,15 @@ agendamento.
 **Why this priority**: sem isso o histórico fica vazio e as User Stories 1 e 2 não têm o que
 mostrar.
 
-**Independent Test**: entregar a sequência de anúncios de uma consulta (criada, atualizada,
+**Independent Test**: entregar a sequência de anúncios de uma consulta (agendada, reagendada,
 realizada) e verificar que a cópia de leitura reflete o último estado, com uma única linha por
 consulta.
 
 **Acceptance Scenarios**:
 
-1. **Given** um anúncio de consulta criada, **When** o serviço de histórico o processa, **Then**
+1. **Given** um anúncio de consulta agendada, **When** o serviço de histórico o processa, **Then**
    a consulta passa a aparecer no histórico do paciente com status AGENDADA.
-2. **Given** um anúncio de consulta atualizada com nova data, **When** é processado, **Then** a
+2. **Given** um anúncio de consulta reagendada com nova data, **When** é processado, **Then** a
    mesma consulta aparece com a nova data — não como uma segunda consulta.
 3. **Given** um anúncio de versão menor que a já registrada, **When** é processado, **Then** é
    descartado: dados mais antigos não sobrescrevem dados mais novos.
@@ -135,8 +135,8 @@ consultas efetivas ao banco.
   registros, o número da página e se existe próxima página.
 - **FR-003**: Os itens MUST ser ordenados da data e hora mais próxima para a mais distante
   quando o filtro for "futuros", e da mais recente para a mais antiga nos outros dois casos.
-- **FR-004**: Cada item MUST trazer identificação da consulta, data e hora, status, nome do
-  médico, motivo e observações clínicas.
+- **FR-004**: Cada item MUST trazer identificação da consulta, data e hora, status, dados do
+  médico, motivo, observações clínicas e o nome de quem registrou a consulta.
 - **FR-005**: O sistema MUST permitir a usuários de perfil MEDICO e ENFERMEIRO consultar o
   histórico de qualquer paciente.
 - **FR-006**: O sistema MUST permitir a usuário de perfil PACIENTE consultar apenas o histórico
@@ -166,8 +166,13 @@ consultas efetivas ao banco.
 ### Key Entities
 
 - **Consulta do histórico**: cópia de leitura de uma consulta, otimizada para exibição.
-  Identificação da consulta, identificação do paciente, data e hora, status, nome do médico,
-  motivo, observações clínicas e versão do último anúncio aplicado.
+  Identificação da consulta, identificação do paciente, identificação do médico, data e hora,
+  status, motivo, observações clínicas, nome de quem a registrou e versão do último anúncio
+  aplicado.
+- **Paciente do histórico**: cópia de leitura do paciente, alimentada pelos anúncios.
+  Identificação e nome. Existe para que o histórico não dependa do cadastro do agendamento.
+- **Médico do histórico**: cópia de leitura do médico, alimentada pelos anúncios. Identificação,
+  nome e especialidade. É a entidade relacionada que a FR-014 resolve em lote.
 - **Período**: filtro fechado com três valores — todas, futuras, passadas.
 - **Página de histórico**: resultado paginado — itens, total, página atual e existência de
   próxima página.
