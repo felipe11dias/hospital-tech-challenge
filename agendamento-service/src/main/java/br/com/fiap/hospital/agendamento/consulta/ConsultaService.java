@@ -44,6 +44,53 @@ public class ConsultaService {
         return view(consulta);
     }
 
+    public ConsultaView atualizar(UUID id, AtualizarConsultaInput input) {
+        Consulta consulta = editavel(id);
+        if (input.medicoId() == null && input.dataHora() == null && input.motivo() == null) {
+            throw ErroConsulta.invalida("Informe ao menos um campo para remarcação");
+        }
+        consulta.dataHora = horarioFuturo(input.dataHora() == null ? consulta.dataHora : input.dataHora());
+        if (input.medicoId() != null) consulta.medicoId = cadastros.medico(input.medicoId()).id();
+        if (input.motivo() != null) {
+            validarMotivo(input.motivo());
+            consulta.motivo = input.motivo();
+        }
+        consulta.marcarAlteracao();
+        return concluir(consulta, TipoEvento.CONSULTA_REAGENDADA);
+    }
+
+    public ConsultaView cancelar(UUID id, String motivo, String login) {
+        Consulta consulta = editavel(id);
+        validarMotivo(motivo);
+        consulta.status = "CANCELADA";
+        consulta.canceladoEm = Instant.now();
+        consulta.canceladoPorUsuarioId = cadastros.usuario(login);
+        consulta.motivoCancelamento = motivo;
+        consulta.marcarAlteracao();
+        return concluir(consulta, TipoEvento.CONSULTA_CANCELADA);
+    }
+
+    public ConsultaView registrarAtendimento(UUID id, String observacoes, String login) {
+        Consulta consulta = editavel(id);
+        if (observacoes == null || observacoes.isBlank()) {
+            throw ErroConsulta.invalida("observacoes são obrigatórias para registrar atendimento");
+        }
+        UUID medico = cadastros.medicoDoUsuario(login);
+        consulta.status = "REALIZADA";
+        consulta.marcarAlteracao();
+        em.flush(); // Confere a versão antes de inserir o atendimento com chave compartilhada.
+        em.persist(new Atendimento(id, medico, observacoes));
+        return concluir(consulta, TipoEvento.CONSULTA_REALIZADA);
+    }
+
+    private Consulta editavel(UUID id) {
+        Consulta consulta = obter(id);
+        if (!"AGENDADA".equals(consulta.status)) {
+            throw ErroConsulta.invalida("Consulta " + consulta.status + " não aceita alterações");
+        }
+        return consulta;
+    }
+
     private Consulta obter(UUID id) {
         Consulta consulta = em.find(Consulta.class, id);
         if (consulta == null) throw ErroConsulta.ausente("Consulta");
