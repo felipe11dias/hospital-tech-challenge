@@ -105,6 +105,7 @@ services:
       - "8081:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db-agendamento:5432/agendamento
+      SPRING_PROFILES_ACTIVE: local
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-app}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-app}
       SPRING_RABBITMQ_HOST: rabbitmq

@@ -28,7 +28,7 @@ spring:
   graphql:
     graphiql:
       # Liberado so no perfil local; a entrega nao expoe GraphiQL em producao.
-      enabled: ${SPRING_GRAPHQL_GRAPHIQL_ENABLED:true}
+      enabled: false
     schema:
       locations: classpath:graphql/
 

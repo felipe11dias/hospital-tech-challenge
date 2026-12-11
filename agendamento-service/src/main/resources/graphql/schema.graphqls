@@ -1,8 +1,48 @@
-# agendamento-service — schema GraphQL.
-#
-# Sprint 0: apenas o campo minimo que o Spring for GraphQL exige para iniciar.
-# O contrato real (agendarConsulta, atualizarConsulta, cancelarConsulta, registrarAtendimento) entra na Sprint 2 (specs/002 e 003), junto da spec que o define.
 type Query {
-  "Sonda de inicializacao. Removida quando o contrato real entrar."
-  ping: String
+  consulta(id: ID!): Consulta
 }
+
+type Mutation {
+  agendarConsulta(input: AgendarConsultaInput!): Consulta!
+  atualizarConsulta(id: ID!, input: AtualizarConsultaInput!): Consulta!
+  cancelarConsulta(id: ID!, motivo: String): Consulta!
+  registrarAtendimento(id: ID!, observacoes: String!): Consulta!
+}
+
+input AgendarConsultaInput {
+  pacienteId: ID!
+  medicoId: ID!
+  dataHora: DateTime!
+  motivo: String
+}
+
+input AtualizarConsultaInput {
+  medicoId: ID
+  dataHora: DateTime
+  motivo: String
+}
+
+type Consulta {
+  id: ID!
+  paciente: Paciente!
+  medico: Medico!
+  dataHora: DateTime!
+  status: StatusConsulta!
+  motivo: String
+  observacoes: String          # vem de `atendimento`, não de uma coluna de consulta (ADR-011)
+  motivoCancelamento: String
+  registradoPor: Autor!        # quem agendou (ADR-010)
+  versao: Int!
+}
+
+type Autor {
+  usuarioId: ID!
+  nome: String!
+  perfil: String!
+}
+
+enum StatusConsulta { AGENDADA CANCELADA REALIZADA }
+scalar DateTime
+
+type Paciente { id: ID!, nome: String!, email: String }
+type Medico { id: ID!, nome: String!, especialidade: String! }
