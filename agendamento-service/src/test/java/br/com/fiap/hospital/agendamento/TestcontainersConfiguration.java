@@ -8,6 +8,7 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @TestConfiguration(proxyBeanMethods = false)
+@org.springframework.context.annotation.Profile("!infra-externa")
 class TestcontainersConfiguration {
 
 	@Bean
