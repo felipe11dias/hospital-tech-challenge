@@ -9,11 +9,9 @@ produção é escrita antes da especificação que ela implementa. A governança
 [`.specify/memory/constitution.md`](.specify/memory/constitution.md) e as especificações em
 [`specs/`](specs/constitution.md).
 
-> **Estado atual: Sprint 0 concluída.** A fundação está no lugar (specs, ADRs, infraestrutura
-> local, build multi-módulo, CI) e os três serviços sobem vazios respondendo em
-> `/actuator/health`. As funcionalidades F1 a F6 são implementadas nas Sprints 1 a 6, cada uma
-> a partir da sua spec. A seção [Estado por sprint](#estado-por-sprint) diz exatamente o que já
-> existe.
+> **Nesta branch, o agendamento implementa F2 e F3.** A execução com usuários de demonstração
+> depende da migração V2 e da emissão de tokens da Sprint 1. Os testes de agendamento exercitam
+> o endpoint HTTP com JWTs assinados para a suíte, PostgreSQL e RabbitMQ.
 
 ## 1. O que é o sistema e quais requisitos atende
 
@@ -171,7 +169,7 @@ abaixo é o contrato definido na spec e será preenchida com as senhas quando a 
 
 ## 5. Endpoints
 
-**Disponíveis agora (Sprint 0)** — em cada um dos três serviços:
+**Operabilidade** — em cada um dos três serviços:
 
 | Endpoint | O que faz |
 | --- | --- |
@@ -179,7 +177,7 @@ abaixo é o contrato definido na spec e será preenchida com as senhas quando a 
 | `GET /actuator/info` | identificação do serviço |
 | `GET /actuator/prometheus` | métricas em formato de coleta |
 
-**A partir da Sprint 1 e 2:**
+**Endpoints por serviço**
 
 | Endpoint | Serviço | Spec |
 | --- | --- | --- |
@@ -259,13 +257,48 @@ encontra o teste que a prova.
 
 O relatório da varredura OWASP ZAP baseline entra na **Sprint 6**, em `docs/security/`.
 
+### Verificar apenas a Sprint 2
+
+Com Java 21 e Docker, execute `./mvnw -pl agendamento-service verify` (no Windows,
+`.\mvnw.cmd -pl agendamento-service verify`). A suíte usa PostgreSQL 16 e RabbitMQ 4 por
+Testcontainers. Enquanto a V2 de F1 está pendente, uma migração exclusiva dos testes fornece
+o contrato de cadastro. A chave RSA da suíte é gerada a cada contexto de teste.
+
+Após integrar F1, gere as chaves e suba o Compose conforme a seção 3. O perfil `local` habilita
+o GraphiQL em `http://localhost:8081/graphiql`. Use o JWT de demonstração no cabeçalho
+`Authorization: Bearer <token>` e os UUIDs dos cadastros de F1 nas variáveis abaixo.
+
+```graphql
+mutation Agendar($input: AgendarConsultaInput!) {
+  agendarConsulta(input: $input) {
+    id dataHora status versao registradoPor { nome perfil }
+  }
+}
+```
+
+```json
+{
+  "input": {
+    "pacienteId": "<UUID do paciente>",
+    "medicoId": "<UUID do médico>",
+    "dataHora": "2030-06-03T14:30:00-03:00",
+    "motivo": "Retorno"
+  }
+}
+```
+
+A consulta e a linha de `evento_publicado` são gravadas juntas. O publicador envia JSON
+persistente à exchange após o commit. Enquanto não houver fila vinculada à routing key, a
+mensagem permanece pendente. A varredura tenta de novo a cada 30 segundos com o mesmo
+`eventId`. As filas dos consumidores entram nas Sprints 3 e 4.
+
 ## Estado por sprint
 
 | Sprint | Objetivo | Estado |
 | --- | --- | --- |
 | 0 | Fundação: specs, ADRs, infra local, build multi-módulo, CI | **concluída** |
 | 1 | Segurança (F1): JWT, perfis, usuários em BCrypt | pendente |
-| 2 | Agendamento com GraphQL (F2, F3) | pendente |
+| 2 | Agendamento com GraphQL (F2, F3) | implementado nesta branch, integração de demonstração aguarda F1 |
 | 3 | Mensageria e notificações (F4) | pendente |
 | 4 | Serviço de histórico (F5) | pendente |
 | 5 | Resiliência e observabilidade | pendente |
