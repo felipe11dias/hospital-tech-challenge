@@ -5,7 +5,7 @@ tem um arquivo `.dbml` (abre no [dbdiagram.io](https://dbdiagram.io/d)) e uma im
 partir dele.
 
 **São duas tecnologias.** O agendamento e o histórico são PostgreSQL; o de notificações é
-MongoDB ([ADR-012](../adr/ADR-012-mongodb-no-servico-de-notificacoes.md)). O `.dbml` é notação
+MongoDB ([ADR-015](../adr/ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md)). O `.dbml` é notação
 relacional e desenha as coleções do MongoDB como caixas só para que elas apareçam na figura dos
 três serviços — o schema real daquele banco está em
 [`notificacao-mongodb.md`](notificacao-mongodb.md), e é ele que vale.
@@ -29,19 +29,19 @@ tabela entra, que é o que as migrações vão reproduzir, uma por sprint.
 
 ---
 
-## O que o modelo anterior não atendia
+## O que a conferência do rascunho corrigiu
 
-Esta modelagem substitui uma anterior, de três versões. Vale registrar o que mudou, porque quatro
-das cinco correções não são questão de gosto: são defeitos verificáveis contra um requisito que já
-existia.
+Antes de fechar o desenho, um primeiro rascunho do modelo, de três versões, foi conferido contra
+as specs. Vale registrar o que ele não atendia, porque quatro das cinco correções não são questão
+de gosto: são defeitos verificáveis contra um requisito.
 
 | # | Defeito | Onde se prova | Correção |
 | --- | --- | --- | --- |
 | D1 | `consulta_historico.observacoes` **não tinha fonte**. O anúncio publicado não carregava as observações clínicas, e a F5 FR-010 proíbe o histórico de consultar o agendamento. A coluna era impreenchível | F5 FR-004 × FR-010 | O anúncio passa a carregar `observacoes` (F3 FR-010) |
-| D2 | O **e-mail de confirmação não tinha tabela**. Existia só `lembrete`, para o aviso de 24 h. Sem linha, as garantias de FR-007, FR-012 e FR-013 não alcançavam a confirmação — e a FR-013 não tinha onde escrever o motivo | F4 FR-002, FR-012, FR-013 | `lembrete` → `notificacao`, com `tipo` ([ADR-011](../adr/ADR-011-notificacao-tipada-e-atendimento-em-tabela-propria.md)) |
-| D3 | O **enfermeiro não existia no modelo**. O enunciado nomeia três tipos de usuário; havia cadastro para dois. "Enfermeiros podem registrar consultas" não deixava rastro: a autoria era `created_by varchar(60)`, um login copiado | Enunciado §1; F2 FR-012 | Tabela `enfermeiro` e autoria por chave estrangeira ([ADR-010](../adr/ADR-010-cadastro-por-tipo-de-pessoa-e-autoria-por-referencia.md)) |
+| D2 | O **e-mail de confirmação não tinha tabela**. Existia só `lembrete`, para o aviso de 24 h. Sem linha, as garantias de FR-007, FR-012 e FR-013 não alcançavam a confirmação — e a FR-013 não tinha onde escrever o motivo | F4 FR-002, FR-012, FR-013 | `lembrete` → `notificacao`, com `tipo` ([ADR-014](../adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md)) |
+| D3 | O **enfermeiro não existia no modelo**. O enunciado nomeia três tipos de usuário; havia cadastro para dois. "Enfermeiros podem registrar consultas" não deixava rastro: a autoria era `created_by varchar(60)`, um login copiado | Enunciado §1; F2 FR-012 | Tabela `enfermeiro` e autoria por chave estrangeira ([ADR-013](../adr/ADR-013-identidade-perfis-e-cadastro-por-tipo-de-pessoa.md)) |
 | D4 | A **F5 FR-014 (resolução em lote) não tinha objeto**. O histórico era uma tabela plana, sem nenhuma relação — não havia o que um DataLoader agrupasse | F5 FR-014 | `paciente_historico` e `medico_historico` |
-| D5 | O **requisito 4 do enunciado não tinha suporte estrutural**. O banco de notificações registrava o que consumiu; o do agendamento não registrava o que publicou. Entre o commit e o `publish` o evento se perdia em silêncio | Enunciado §4; Princípio V | `evento_publicado`, a caixa de saída ([ADR-009](../adr/ADR-009-caixa-de-saida-no-agendamento.md)) |
+| D5 | O **requisito 4 do enunciado não tinha suporte estrutural**. O banco de notificações registrava o que consumiu; o do agendamento não registrava o que publicou. Entre o commit e o `publish` o evento se perdia em silêncio | Enunciado §4; Princípio V | `evento_publicado`, a caixa de saída ([ADR-009](../adr/ADR-009-caixa-de-saida-e-publicacao-apos-o-commit.md)) |
 
 O quinto item — paciente com CPF, data de nascimento e telefone, médico com CRM, enfermeiro com
 COREN — é o único que não corrige um defeito: é escopo. O enunciado abre falando em
@@ -84,7 +84,7 @@ CREATE UNIQUE INDEX uk_usuario_perfil_usuario ON usuario_perfil (usuario_id);
 ```
 
 Apagar essa linha é o dia em que acúmulo de papéis for aceito. Nenhuma tabela muda.
-A decisão está em [ADR-008](../adr/ADR-008-perfis-por-tabela-de-papeis.md).
+A decisão está em [ADR-013](../adr/ADR-013-identidade-perfis-e-cadastro-por-tipo-de-pessoa.md).
 
 ### `ROLE_` no banco, sem prefixo no token
 
@@ -93,7 +93,7 @@ A decisão está em [ADR-008](../adr/ADR-008-perfis-por-tabela-de-papeis.md).
 devolve a `GrantedAuthority` sem conversão, e `hasRole('MEDICO')` funciona.
 
 O claim `roles` do JWT, porém, carrega o nome **sem** o prefixo (`roles: ["MEDICO"]`), porque é
-isso que o roadmap e o [ADR-002](../adr/ADR-002-jwt-stateless-emitido-pelo-agendamento.md)
+isso que o roadmap e o [ADR-007](../adr/ADR-007-jwt-rs256-emitido-pelo-agendamento.md)
 fixam como contrato externo. A remoção acontece na emissão do token e a recolocação no
 conversor de authorities do Resource Server. É uma linha de cada lado — e é a espécie de
 detalhe que vira bug silencioso de autorização se não estiver escrito em algum lugar.
@@ -117,7 +117,7 @@ nome vem do cadastro apontado, e o único e-mail que o sistema usa é o de conta
 destino das notificações da F4. Guardar qualquer um dos dois também em `usuario` criaria duas
 fontes de verdade para o mesmo dado, e a F4 enviaria para a errada no primeiro cadastro
 divergente. O raciocínio inteiro está em
-[ADR-010](../adr/ADR-010-cadastro-por-tipo-de-pessoa-e-autoria-por-referencia.md).
+[ADR-013](../adr/ADR-013-identidade-perfis-e-cadastro-por-tipo-de-pessoa.md).
 
 ---
 
@@ -125,7 +125,7 @@ divergente. O raciocínio inteiro está em
 
 ![Modelo de dados v2: agendamento](images/v2-agendamento.svg)
 
-Entram `consulta`, `atendimento` e `evento_publicado`, e com elas o banco do `agendamento-service`
+Entram `consulta`, `atendimento`, `evento_publicado` e `evento_entrega`, e com elas o banco do `agendamento-service`
 fica completo. É o único agregado de escrita do sistema inteiro: notificação e histórico apenas
 reagem aos eventos que estas tabelas geram.
 
@@ -159,7 +159,7 @@ seria o mesmo fato com dois nomes e duas chances de divergir.
 
 ### Por que o atendimento é uma tabela
 
-O [ADR-006](../adr/ADR-006-interpretacao-das-permissoes.md) lê "médicos podem editar o histórico"
+O [ADR-011](../adr/ADR-011-interpretacao-das-permissoes.md) lê "médicos podem editar o histórico"
 como *registrar observações clínicas e marcar a consulta como REALIZADA*, e decide que isso é
 exclusivo do MÉDICO — é a única diferença concreta entre MEDICO e ENFERMEIRO no sistema. Como
 coluna anulável no meio de `consulta`, essa decisão era invisível: `observacoes` ficava ao lado de
@@ -176,7 +176,14 @@ notificações quando uma consulta for criada ou editada" — ganhou no schema. 
 mesma transação que altera a consulta; a publicação lê daqui. Sem ela, um processo que morre entre
 o `COMMIT` e o `publish` deixa a consulta gravada, o paciente sem aviso e nenhum erro em lugar
 nenhum. O raciocínio completo, e as alternativas recusadas, estão em
-[ADR-009](../adr/ADR-009-caixa-de-saida-no-agendamento.md).
+[ADR-009](../adr/ADR-009-caixa-de-saida-e-publicacao-apos-o-commit.md).
+
+São dois destinos — o tópico Kafka do histórico e a exchange RabbitMQ das notificações
+([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md)) —, por isso o fato e
+a entrega ficam em tabelas separadas. `evento_publicado` guarda o fato, uma vez; `evento_entrega`
+guarda uma linha por `(evento_id, canal)`, com `status`, `tentativas`, `ultimo_erro` e
+`entregue_em`. Cada canal tem a sua varredura, e um broker fora do ar não segura o outro. A do
+canal `KAFKA` publica em ordem de `ocorrido_em`, para manter a ordem por consulta na partição.
 
 ### Versão
 
@@ -193,7 +200,7 @@ servindo a duas garantias.
 Entra o segundo banco, com as coleções `notificacao` e `evento_processado`.
 
 > **Este banco não é relacional.** É MongoDB
-> ([ADR-012](../adr/ADR-012-mongodb-no-servico-de-notificacoes.md)), e o `.dbml` desenha as duas
+> ([ADR-015](../adr/ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md)), e o `.dbml` desenha as duas
 > coleções como caixas apenas para que elas apareçam na figura dos três serviços — os tipos ali
 > são da notação do diagrama. O schema real, com validador JSON Schema e índices, está em
 > [`notificacao-mongodb.md`](notificacao-mongodb.md).
@@ -258,25 +265,25 @@ duplicado.
 
 O Princípio IV da constituição dá a cada serviço o seu banco, em container próprio. São **duas
 tecnologias**, não três: o de notificações é MongoDB, os outros dois são PostgreSQL
-([ADR-012](../adr/ADR-012-mongodb-no-servico-de-notificacoes.md)).
+([ADR-015](../adr/ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md)).
 
 | Banco | Serviço | Tecnologia | Tabelas / coleções | Entra na |
 | --- | --- | --- | --- | --- |
-| `agendamento` | `agendamento-service` | PostgreSQL | `perfil`, `usuario`, `usuario_perfil`, `paciente`, `medico`, `enfermeiro`, `consulta`, `atendimento`, `evento_publicado` | Sprint 1 e 2 |
+| `agendamento` | `agendamento-service` | PostgreSQL | `perfil`, `usuario`, `usuario_perfil`, `paciente`, `medico`, `enfermeiro`, `consulta`, `atendimento`, `evento_publicado`, `evento_entrega` | Sprint 1 e 2 |
 | `notificacao` | `notificacao-service` | **MongoDB** | `notificacao`, `evento_processado` | Sprint 3 |
 | `historico` | `historico-service` | PostgreSQL | `paciente_historico`, `medico_historico`, `consulta_historico` | Sprint 4 |
 
 ### A fronteira entre bancos não tem chave estrangeira
 
 As linhas **tracejadas** da imagem não são FKs: são identificadores que atravessam a fronteira
-dentro do anúncio do RabbitMQ. `notificacao.consulta_id`, `consulta_historico.consulta_id` e
+dentro do anúncio — pelo Kafka até o histórico, pelo RabbitMQ até as notificações. `notificacao.consulta_id`, `consulta_historico.consulta_id` e
 `paciente_historico.paciente_id` são UUIDs soltos, sem `REFERENCES`, porque a tabela de origem
 está em outro banco, em outro container. `medico.id` chega a `medico_historico` do mesmo modo — a
 figura omite essa quarta linha para não cruzar as outras.
 
 Consequência aceita, e não efeito colateral esquecido: o histórico pode guardar a consulta de
 um paciente que o agendamento removeu. Não há cascade entre serviços — a cópia de leitura é
-eventualmente consistente por desenho ([ADR-003](../adr/ADR-003-historico-como-modelo-de-leitura.md)).
+eventualmente consistente por desenho ([ADR-008](../adr/ADR-008-historico-como-modelo-de-leitura.md)).
 
 ### Por que o histórico tem três tabelas, e não uma
 
@@ -296,14 +303,14 @@ A chave primária de `consulta_historico` é `consulta_id`, e é ela que faz o `
 ser uma linha por consulta, qualquer que seja o número de anúncios recebidos. Por isso este banco
 **não** tem `evento_processado`: a idempotência aqui é natural (inserir-ou-atualizar pela consulta
 e descartar anúncio com `versao` menor ou igual), como o
-[ADR-005](../adr/ADR-005-consumidores-idempotentes.md) já previa. Quem precisa da tabela de
+[ADR-010](../adr/ADR-010-consumidores-idempotentes.md) já previa. Quem precisa da tabela de
 eventos processados é o serviço de notificações, onde o efeito é um e-mail — e e-mail enviado
 não volta.
 
 ### Toda coluna do histórico tem fonte no anúncio
 
 É a verificação que o modelo anterior não passava. O contrato do evento está no
-[roadmap](<../Roadmap SDD — Tech Challenge Fase 3 (Sistema Hospitalar).md>); a correspondência é
+[roadmap, seção Contratos](../roadmap.md#contratos); a correspondência é
 esta:
 
 | Coluna de `consulta_historico` | Campo do anúncio |
@@ -334,10 +341,10 @@ envio.
 | Data e hora | `timestamptz` | Consulta tem fuso (`-03:00` no contrato do evento); `timestamp` perderia o deslocamento |
 | Domínio fechado | `VARCHAR(n)` + `CHECK`, nunca `CREATE TYPE ... AS ENUM` | Enum nativo do PostgreSQL só evolui por migração de tipo; `@Enumerated(STRING)` do JPA grava texto |
 | Texto livre longo | `text` (observações) ou `varchar(500)` (motivo) | A F2 FR-007 limita o motivo a 500; observações clínicas não têm limite declarado |
-| Autoria de domínio | Chave estrangeira para `usuario` | Login copiado não faz junção e não sobrevive à renomeação (ADR-010) |
-| Exclusão | `CASCADE` em `usuario_perfil`, `atendimento` e `evento_publicado` | O que não existe sem o pai morre com ele; apagar paciente, médico ou perfil em uso é `RESTRICT` |
+| Autoria de domínio | Chave estrangeira para `usuario` | Login copiado não faz junção e não sobrevive à renomeação (ADR-013) |
+| Exclusão | `CASCADE` em `usuario_perfil`, `atendimento`, `evento_publicado` e `evento_entrega` | O que não existe sem o pai morre com ele; apagar paciente, médico ou perfil em uso é `RESTRICT` |
 | Nome de campo no MongoDB | `camelCase` (`dataHoraConsulta`), domínio ainda em português | Convenção do Mongo e do Spring Data; o `snake_case` é convenção do SQL, não do documento |
-| Chave de documento | `_id` **derivado do fato**, nunca aleatório | É o que substitui a transação: entrega repetida bate chave duplicada (ADR-012) |
+| Chave de documento | `_id` **derivado do fato**, nunca aleatório | É o que substitui a transação: entrega repetida bate chave duplicada (ADR-015) |
 
 ### O que o DBML não consegue dizer
 
@@ -369,15 +376,16 @@ migração já aplicada nunca é editada; o schema evolui por uma versão nova.
 
 | Banco | Ferramenta | Migração | Conteúdo | Sprint |
 | --- | --- | --- | --- | --- |
-| `agendamento` | Flyway | `V2__identidade_e_cadastros.sql` | v1 + carga inicial dos três perfis, dos cadastros e dos usuários de demonstração (BCrypt) | 1 |
-| `agendamento` | Flyway | `V3__consulta_e_atendimento.sql` | `consulta` + índice parcial da RN2 + `atendimento` | 2 |
-| `agendamento` | Flyway | `V4__evento_publicado.sql` | A caixa de saída | 2 |
+| `agendamento` | Flyway | `V1__identidade_e_cadastros.sql` | v1 + carga inicial dos três perfis, dos cadastros e dos usuários de demonstração (BCrypt) | 1 |
+| `agendamento` | Flyway | `V2__consulta_e_atendimento.sql` | `consulta` + índice parcial da RN2 + `atendimento` | 2 |
+| `agendamento` | Flyway | `V3__evento_publicado.sql` | A caixa de saída: `evento_publicado` e `evento_entrega` | 2 |
 | `notificacao` | **Mongock** | `V001__colecoes_e_validadores` | As duas coleções com `$jsonSchema` | 3 |
 | `notificacao` | **Mongock** | `V002__indices` | Varredura, único parcial, TTL | 3 |
-| `historico` | Flyway | `V2__historico_de_consultas.sql` | v4, parte de histórico | 4 |
+| `historico` | Flyway | `V1__historico_de_consultas.sql` | v4, parte de histórico | 4 |
 
-O `V1__baseline.sql` do `notificacao-service` deixa de fazer sentido com a troca de banco e sai
-na Sprint 3, junto com a dependência do Flyway naquele módulo.
+Cada serviço começa em `V1`, com o seu próprio histórico de migrações. O `notificacao-service`
+não usa Flyway: o banco dele é só MongoDB. O histórico sobe na Sprint 1
+sem tabelas — só verifica o token (F1 FR-011) — e ganha a sua migração na Sprint 4.
 
 ## Como mexer no modelo
 
@@ -396,11 +404,26 @@ na Sprint 3, junto com a dependência do Flyway naquele módulo.
    layout vira aviso na saída do script, e não some em silêncio.
 3. Se a mudança alterar comportamento, a `spec.md` correspondente muda **antes** (Princípio I).
 
-## Pontos que dependem de confirmação
+## Referências
 
-| Ponto | O que foi assumido | Onde confirmar |
+- Fase 2, Modelagem de Banco de Dados: [Aula 2 — Modelagem relacional](../referencias/aulas/fase-2/01-modelagem-de-banco-de-dados/aula-02-modelagem-relacional.pdf)
+  (p. 5: normalização; p. 6: desnormalização e chave estrangeira; p. 23: integridade referencial);
+  [Aula 3 — Índices](../referencias/aulas/fase-2/01-modelagem-de-banco-de-dados/aula-03-indice-procedures-functions-e-views.pdf);
+  [Aula 4 — Modelagem para NoSQL](../referencias/aulas/fase-2/01-modelagem-de-banco-de-dados/aula-04-modelagem-para-nosql.pdf) (p. 4–7).
+- Fase 2, Spring Data: [Aula 1 — JPA](../referencias/aulas/fase-2/02-spring-data-jpa-sql-e-nosql/aula-01-introducao-ao-spring-data-jpa.pdf) (p. 5–11);
+  [Aula 4 — MongoDB](../referencias/aulas/fase-2/02-spring-data-jpa-sql-e-nosql/aula-04-integracao-com-nosql-mongodb.pdf) (p. 8–15: índices e repositórios);
+  [Aula 6 — Teorema CAP](../referencias/aulas/fase-2/02-spring-data-jpa-sql-e-nosql/aula-06-introducao-ao-teorema-cap.pdf) (p. 7–9: consistência eventual).
+- Fase 3, Arquitetura Distribuída: [Aula 1](../referencias/aulas/fase-3/03-arquitetura-de-sistemas-distribuidos-e-resiliencia/aula-01-conceitos-basicos-de-arquitetura-distribuida.pdf) (p. 17: banco por microsserviço).
+- Projeto de referência da Fase 2: [`docs/modelo-dados`](../referencias/projetos/postech-fase2-restaurantes-app/docs/modelo-dados/) (formato DBML e imagem por versão).
+
+## Pontos fixados na revisão final
+
+Quatro pontos que nenhum FR exigia foram decididos na revisão final da Sprint 0, para que os
+`plan.md` partam de um modelo fechado:
+
+| Ponto | Decisão | Por quê |
 | --- | --- | --- |
-| `paciente.cpf` obrigatório e único | Identifica o paciente num hospital, mas nenhum FR o cita; se a carga de demonstração precisar de paciente sem CPF, vira anulável | `plan.md` da F1 |
-| `notificacao.paciente_nome` | Não está nas *Key Entities* da F4, mas sem ele o e-mail não tem como saudar o paciente sem violar o Princípio IV | `plan.md` da F4 |
-| `consulta_historico.ultimo_evento_id` | Rastreabilidade (qual anúncio produziu a linha); nenhum FR pede | `plan.md` da F5 |
-| `medico_historico.especialidade` | O anúncio passa a carregá-la, mas nenhuma query da F5 a exibe hoje | `plan.md` da F5 |
+| `paciente.cpf` obrigatório e único | **Mantido** obrigatório e único | É a identificação do paciente num hospital; a carga de demonstração traz CPF válido para todos |
+| `notificacao.paciente_nome` | **Mantido** | Sem ele o e-mail não tem como saudar o paciente, e o serviço não pode consultar o agendamento (Princípio IV) |
+| `consulta_historico.ultimo_evento_id` | **Mantido** | Rastreabilidade: diz qual anúncio produziu a linha, e é o que se procura no Kafka UI ao investigar uma divergência |
+| `medico_historico.especialidade` | **Mantido** | O anúncio já a carrega (F2 FR-009) e o tipo `MedicoDTO` a expõe; custo zero de manter, e evita migração quando uma tela pedir |

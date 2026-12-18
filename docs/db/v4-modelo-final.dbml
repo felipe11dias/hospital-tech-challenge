@@ -5,10 +5,10 @@
 // Escopo: versao 3 + F5 (specs/005-historico-graphql, Sprint 4). MODELO FINAL.
 // Bancos: agendamento, notificacao, historico — um por servico (Principio IV).
 // Migracoes correspondentes:
-//   agendamento  V2__identidade_e_cadastros.sql, V3__consulta_e_atendimento.sql,
-//                V4__evento_publicado.sql
+//   agendamento  V1__identidade_e_cadastros.sql, V2__consulta_e_atendimento.sql,
+//                V3__evento_publicado.sql (evento_publicado + evento_entrega)
 //   notificacao  MongoDB (Mongock) — ver docs/db/notificacao-mongodb.md
-//   historico    V2__historico_de_consultas.sql
+//   historico    V1__historico_de_consultas.sql
 //
 // Abrir em https://dbdiagram.io/d  →  Import  →  From DBML  →  colar este arquivo.
 // Gerado em imagem por: python docs/db/tools/dbml_para_svg.py
@@ -19,13 +19,13 @@ Project hospital_final {
   Note: '''
   Entra o segundo banco. ATENCAO AO LER O DIAGRAMA: os grupos de tabelas sao
   bancos distintos, em containers distintos, e NEM TODOS SAO RELACIONAIS: o de
-  notificacao e MongoDB (ADR-012), e as caixas dele sao colecoes — o schema
+  notificacao e MongoDB (ADR-015), e as caixas dele sao colecoes — o schema
   real esta em docs/db/notificacao-mongodb.md. O Principio IV proibe um
   servico ler o dado de outro, entao NAO EXISTE chave estrangeira entre os
   grupos.
 
-  O que atravessa a fronteira e o UUID que viaja dentro do anuncio do
-  RabbitMQ: `consulta.id`, `paciente.id` e `medico.id` reaparecem como UUID
+  O que atravessa a fronteira e o UUID que viaja dentro do anuncio (Kafka
+  para o historico, RabbitMQ para as notificacoes, ADR-006): `consulta.id`, `paciente.id` e `medico.id` reaparecem como UUID
   solto em `notificacao.consulta_id`, `consulta_historico.consulta_id`,
   `paciente_historico.paciente_id` e `medico_historico.medico_id`. As linhas
   tracejadas desses vinculos logicos estao desenhadas na imagem, nao aqui —
@@ -34,7 +34,7 @@ Project hospital_final {
   Consequencia aceita, e nao efeito colateral esquecido: o historico pode
   guardar a consulta de um paciente que o agendamento removeu. Nao ha cascade
   entre servicos; a copia de leitura e eventualmente consistente por desenho
-  (ADR-003).
+  (ADR-008).
   '''
 }
 
@@ -66,6 +66,11 @@ Enum status_publicacao {
   PUBLICADO
 }
 
+Enum canal_publicacao {
+  KAFKA    [note: 'topico hospital.consultas.eventos — historico (ADR-006)']
+  RABBITMQ [note: 'exchange hospital.consultas — notificacoes (ADR-006)']
+}
+
 Enum tipo_notificacao {
   CONFIRMACAO
   ALTERACAO
@@ -95,7 +100,7 @@ Table perfil {
   created_by      varchar(60)  [not null]
   last_updated_by varchar(60)  [not null]
 
-  Note: 'Tres linhas por carga inicial. `nome` e a authority com prefixo ROLE_; o claim `roles` do JWT carrega o nome sem o prefixo (ADR-002).'
+  Note: 'Tres linhas por carga inicial. `nome` e a authority com prefixo ROLE_; o claim `roles` do JWT carrega o nome sem o prefixo (ADR-007).'
 }
 
 Table usuario {
@@ -137,7 +142,7 @@ Table usuario_perfil {
     (perfil_id)  [name: 'ix_usuario_perfil_perfil']
   }
 
-  Note: 'Perfil unico por usuario (F1 FR-001) garantido pelo indice unico em usuario_id (ADR-008).'
+  Note: 'Perfil unico por usuario (F1 FR-001) garantido pelo indice unico em usuario_id (ADR-013).'
 }
 
 Table paciente {
@@ -177,7 +182,7 @@ Table enfermeiro {
   created_by      varchar(60)  [not null]
   last_updated_by varchar(60)  [not null]
 
-  Note: 'Nao tem agenda e nao registra atendimento (ADR-006); e o autor de boa parte dos agendamentos (ADR-010).'
+  Note: 'Nao tem agenda e nao registra atendimento (ADR-011); e o autor de boa parte dos agendamentos (ADR-013).'
 }
 
 // ----------------------------------------------------------------------------
@@ -219,7 +224,7 @@ Table consulta {
 
   `registrado_por_usuario_id` e a F2 FR-012: quem registrou e uma REFERENCIA,
   nao a copia do login. E o que permite ao historico mostrar que foi um
-  enfermeiro quem agendou (ADR-010). Por isso esta tabela nao tem
+  enfermeiro quem agendou (ADR-013). Por isso esta tabela nao tem
   `created_by`/`last_updated_by`: seria o mesmo fato com dois nomes e duas
   chances de divergir.
 
@@ -240,7 +245,7 @@ Table atendimento {
   Note: '''
   O registro clinico da consulta que aconteceu. Em tabela propria, e nao como
   coluna de `consulta`, porque e a UNICA escrita exclusiva do perfil MEDICO
-  (ADR-006): separada, a exclusividade fica visivel no schema, em vez de
+  (ADR-011): separada, a exclusividade fica visivel no schema, em vez de
   viver so no @PreAuthorize.
 
   A linha nasce junto da transicao para REALIZADA e nao e reescrita (F3 trata
@@ -253,34 +258,56 @@ Table atendimento {
 // ----------------------------------------------------------------------------
 
 Table evento_publicado {
-  id           uuid              [pk, note: 'E o `eventId` que viaja na mensagem (F4 FR-008)']
-  tipo         tipo_evento       [not null]
-  consulta_id  uuid              [not null]
-  versao       integer           [not null]
-  payload      jsonb             [not null, note: 'O anuncio inteiro, como vai para o broker']
-  ocorrido_em  timestamptz       [not null]
-  publicado_em timestamptz       [null]
-  tentativas   integer           [not null, default: 0]
-  status       status_publicacao [not null, default: 'PENDENTE']
+  id           uuid        [pk, note: 'E o `eventId` que viaja na mensagem (F4 FR-008)']
+  tipo         tipo_evento [not null]
+  consulta_id  uuid        [not null, note: 'E a chave da mensagem no Kafka: ordem por consulta']
+  versao       integer     [not null]
+  payload      jsonb       [not null, note: 'O anuncio inteiro, igual nos dois canais']
+  ocorrido_em  timestamptz [not null]
 
   indexes {
-    (status, ocorrido_em) [name: 'ix_evento_publicado_varredura']
-    (consulta_id)         [name: 'ix_evento_publicado_consulta']
+    (consulta_id, ocorrido_em) [name: 'ix_evento_publicado_consulta']
   }
 
   Note: '''
   Caixa de saida (outbox). A linha e gravada na MESMA transacao que altera a
-  consulta; a publicacao no RabbitMQ acontece depois, lendo daqui.
+  consulta, junto com uma linha de `evento_entrega` por canal. A publicacao
+  acontece depois, lendo daqui (ADR-009).
 
   O requisito 4 do enunciado manda o agendamento avisar o servico de
   notificacoes a cada consulta criada ou editada. Publicar apos o commit
-  (ADR-004) cumpre a parte facil — nunca anunciar o que nao foi gravado — e
-  deixa a outra em aberto: se o processo cai entre o commit e o publish, o
-  fato existe e a mensagem nunca sai, sem erro em lugar nenhum. Com esta
-  tabela o evento fica PENDENTE e sai na proxima varredura (ADR-009).
+  cumpre a parte facil — nunca anunciar o que nao foi gravado — e deixa a
+  outra em aberto: se o processo cai entre o commit e o publish, o fato existe
+  e a mensagem nunca sai. Com a caixa de saida o fato fica pendente e sai na
+  proxima varredura.
 
-  E o espelho de `evento_processado`, no banco de notificacoes: um registra o
-  que saiu, o outro o que entrou.
+  A tabela guarda o FATO; o estado da publicacao e de `evento_entrega`, porque
+  sao dois destinos (ADR-006): Kafka para o historico, RabbitMQ para as
+  notificacoes.
+  '''
+}
+
+Table evento_entrega {
+  evento_id    uuid              [not null]
+  canal        canal_publicacao  [not null]
+  status       status_publicacao [not null, default: 'PENDENTE']
+  tentativas   integer           [not null, default: 0]
+  ultimo_erro  varchar(500)      [null]
+  entregue_em  timestamptz       [null]
+
+  indexes {
+    (evento_id, canal)          [pk, name: 'pk_evento_entrega']
+    (canal, status)             [name: 'ix_evento_entrega_varredura']
+  }
+
+  Note: '''
+  Uma linha por (evento, canal), criada na mesma transacao do evento. Cada
+  canal tem a sua varredura: o Kafka fora do ar deixa as entregas KAFKA
+  pendentes e nao segura as entregas RABBITMQ, e vice-versa (ADR-006).
+
+  A varredura do canal KAFKA publica em ordem de `ocorrido_em` por consulta,
+  para preservar a ordem na particao; a do RABBITMQ nao depende de ordem,
+  porque o notificacoes so reage ao estado mais recente.
   '''
 }
 
@@ -320,11 +347,11 @@ Table notificacao {
   Uma intencao de avisar o paciente, para os quatro tipos — e nao so para o
   lembrete de 24 horas. A F4 FR-002 manda enviar uma CONFIRMACAO a cada
   consulta criada ou editada, e sem documento proprio essa confirmacao ficava
-  fora de todas as garantias do servico (ADR-011).
+  fora de todas as garantias do servico (ADR-014).
 
   `_id` e derivado do fato, e e o que substitui a transacao: entrega repetida
   bate chave duplicada e e descartada, sem precisar que os dois efeitos de um
-  mesmo anuncio sejam atomicos entre si (ADR-012). Sao duas convencoes —
+  mesmo anuncio sejam atomicos entre si (ADR-015). Sao duas convencoes —
   `eventId:tipo` nos avisos pontuais, `lembrete:consultaId` no lembrete, que e
   reescrito em vez de recriado a cada remarcacao.
 
@@ -372,7 +399,7 @@ Table evento_processado {
       { processadoEm: 1 }, expireAfterSeconds: 2592000   // 30 dias
 
   O expurgo era limitacao conhecida enquanto o banco era relacional; aqui o
-  servidor varre sozinho (ADR-012).
+  servidor varre sozinho (ADR-015).
   '''
 }
 
@@ -439,7 +466,7 @@ Table consulta_historico {
   podem registrar consultas" do enunciado.
 
   Este banco NAO tem `evento_processado`: aqui a idempotencia e natural
-  (upsert por `consulta_id` mais descarte por `versao`), conforme ADR-005.
+  (upsert por `consulta_id` mais descarte por `versao`), conforme ADR-010.
   '''
 }
 
@@ -459,6 +486,7 @@ Ref fk_consulta_cancelado_por:    consulta.cancelado_por_usuario_id  > usuario.i
 Ref fk_atendimento_consulta:      atendimento.consulta_id            - consulta.id   [delete: cascade]
 Ref fk_atendimento_medico:        atendimento.medico_id              > medico.id     [delete: restrict]
 Ref fk_evento_publicado_consulta: evento_publicado.consulta_id       > consulta.id   [delete: cascade]
+Ref fk_evento_entrega_evento:     evento_entrega.evento_id           > evento_publicado.id [delete: cascade]
 
 TableGroup banco_agendamento {
   perfil
@@ -470,6 +498,7 @@ TableGroup banco_agendamento {
   consulta
   atendimento
   evento_publicado
+  evento_entrega
 
   Note: 'Container hospital-db-agendamento · POSTGRES_DB=agendamento'
 }

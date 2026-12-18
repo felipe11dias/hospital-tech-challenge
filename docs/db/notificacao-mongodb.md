@@ -1,7 +1,7 @@
 # Banco de notificações — MongoDB
 
 Schema do banco do `notificacao-service`, que é o único dos três que **não** é relacional
-([ADR-012](../adr/ADR-012-mongodb-no-servico-de-notificacoes.md)). O `.dbml` do modelo desenha
+([ADR-015](../adr/ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md)). O `.dbml` do modelo desenha
 estas duas coleções como caixas, para que elas apareçam na figura dos três serviços, mas a
 notação de lá é relacional e não descreve o que está aqui. **Este arquivo é a fonte.**
 
@@ -214,7 +214,7 @@ duplicado. Perde-se uma varredura de CPU, não se manda um e-mail a mais.
 
 Toda coleção alimentada por evento precisa ter origem para cada campo — é a verificação que o
 modelo tem de passar. O contrato do anúncio está no
-[roadmap](<../Roadmap SDD — Tech Challenge Fase 3 (Sistema Hospitalar).md>).
+[roadmap, seção Contratos](../roadmap.md#contratos).
 
 | Campo | Origem |
 | --- | --- |
