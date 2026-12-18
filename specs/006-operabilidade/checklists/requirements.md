@@ -1,7 +1,7 @@
 # Specification Quality Checklist: F6 — Operabilidade e entrega
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-23
+**Created**: 2026-12-16 · **Constituição**: 2.0.0
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -22,6 +22,12 @@
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
 
+## Traceability
+
+- [x] Every requirement of the challenge statement covered by this feature maps to at least one FR
+- [x] Every decision the spec relies on points to its ADR
+- [x] Every lesson cited points to the e-book and page in `docs/referencias`
+
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria
@@ -31,8 +37,13 @@
 
 ## Notes
 
-- Validação executada em 2026-11-23, iteração 1, sem itens reprovados.
-- Nenhum marcador [NEEDS CLARIFICATION] permaneceu: provedor de CI, ferramenta de varredura e formato da collection estão em Assumptions.
-- Esta é a única spec sem entidades de domínio, e sua seção Key Entities declara isso explicitamente em vez de ser removida, para manter a ordem de seções do template. Docker e Postman aparecem porque são entregáveis nomeados pelo enunciado, não escolhas internas de implementação.
-- Itens marcados incompletos exigiriam atualização da spec antes de `/speckit-clarify` ou
-  `/speckit-plan`. Como todos passaram, esta spec está liberada para `/speckit-plan`.
+- Validado em 2026-12-16 contra a constituição 2.0.0, sem itens reprovados.
+- Todo critério de aceite tem código (CA1, CA2, ...), que é o prefixo do nome do teste
+  (`F<n>_CA<m>_descricaoCurta`, Princípio II).
+- A linha "Serviço" no cabeçalho diz onde a funcionalidade vive; não é detalhe de implementação,
+  é a fronteira do ADR-001.
+- As seções "Rastreabilidade com o enunciado" e "Referências" ligam a spec ao enunciado, aos
+  ADRs e às aulas; citar uma aula ou uma norma não prescreve implementação.
+- FR-015 a FR-017: arquitetura verificada em build, documentação interativa da API REST e um documento de arquitetura por serviço.
+- FR-013 inclui dado pessoal de quem entrega: vale também para os e-books das aulas, que trazem marca d'água pessoal (auditoria da concepção, 5.1).
+- FR-004 cobre as mensagens mortas dos dois canais: a fila das notificações e o tópico do histórico.

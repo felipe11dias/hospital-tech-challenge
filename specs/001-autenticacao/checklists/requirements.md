@@ -1,7 +1,7 @@
 # Specification Quality Checklist: F1 — Autenticação e perfis de acesso
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-23
+**Created**: 2026-12-16 · **Constituição**: 2.0.0
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -22,6 +22,12 @@
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
 
+## Traceability
+
+- [x] Every requirement of the challenge statement covered by this feature maps to at least one FR
+- [x] Every decision the spec relies on points to its ADR
+- [x] Every lesson cited points to the e-book and page in `docs/referencias`
+
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria
@@ -31,8 +37,13 @@
 
 ## Notes
 
-- Validação executada em 2026-11-23, iteração 1, sem itens reprovados.
-- Nenhum marcador [NEEDS CLARIFICATION] permaneceu: as duas lacunas do enunciado (validade do token e perfil único por usuário) foram resolvidas por padrão razoável e registradas em Assumptions.
-- A matriz de permissões cita ações (agendar, cancelar, registrar atendimento) cujas specs são F2, F3 e F5. Isso é dependência declarada, não vazamento de implementação: a decisão de autorização pertence a esta spec.
-- Itens marcados incompletos exigiriam atualização da spec antes de `/speckit-clarify` ou
-  `/speckit-plan`. Como todos passaram, esta spec está liberada para `/speckit-plan`.
+- Validado em 2026-12-16 contra a constituição 2.0.0, sem itens reprovados.
+- Todo critério de aceite tem código (CA1, CA2, ...), que é o prefixo do nome do teste
+  (`F<n>_CA<m>_descricaoCurta`, Princípio II).
+- A linha "Serviço" no cabeçalho diz onde a funcionalidade vive; não é detalhe de implementação,
+  é a fronteira do ADR-001.
+- As seções "Rastreabilidade com o enunciado" e "Referências" ligam a spec ao enunciado, aos
+  ADRs e às aulas; citar uma aula ou uma norma não prescreve implementação.
+- O emissor do token é o agendamento e o histórico só verifica (ADR-007); a spec cobre os dois lados (CA7–CA10).
+- A matriz de permissões indica o serviço de cada ação e inclui a leitura de uma consulta no agendamento (F2 FR-011).
+- FR-014 liga a identificação do usuário no token à autoria por referência de F2 e F3.
