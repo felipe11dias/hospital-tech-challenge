@@ -91,10 +91,11 @@ O PDF do enunciado (`docs/desafio/`) não tem a marca.
    `.gitignore`, e a F6 FR-013 (nenhum dado pessoal de quem entrega versionado) passa a valer
    também para eles. O índice continua útil: os links resolvem para quem tem a pasta, e cada
    e-book pode ser baixado de novo no portal da FIAP.
-2. **Decisão do autor.** Dezoito desses PDFs já estão em commits antigos da `main` (a pasta
-   `docs/aulas`, antes da organização por fase). Tirá-los do histórico exige reescrevê-lo
-   (`git filter-repo --path docs/aulas --invert-paths`) e `push --force`, o que invalida os clones
-   existentes.
+2. **Histórico mantido, por decisão do autor (2026-12-18).** Dezoito desses PDFs continuam em
+   commits antigos da `main` (a pasta `docs/aulas`, antes da organização por fase). Tirá-los
+   exigiria reescrever o histórico (`git filter-repo`) e `push --force`, invalidando os clones
+   existentes; o autor preferiu preservar o histórico. Nenhum commit novo versiona e-book, e a
+   F6 FR-013 vale daqui em diante.
 3. A documentação cita as aulas por título e página, resumindo, sem transcrever; ela não
    depende dos PDFs estarem publicados.
 
@@ -107,7 +108,6 @@ copiados sem a pasta `.git` e conferidos: nenhuma chave privada nem arquivo `.pe
 
 | Pendência | Por que ficou | Como resolver |
 | --- | --- | --- |
-| PDFs das aulas em commits antigos da `main` (5.1) | Reescrever o histórico público é decisão do autor | Ver o item 2 de 5.1 |
 | Validar o ADR-005 com o professor | O título da §2 do enunciado admite outra leitura | Pergunta nas lives ou no Discord, antes da Sprint 2 |
 | Videoaulas | Ficam no portal; não são distribuídas como arquivo | Consultar no portal quando necessário |
 | Subir a infraestrutura com o Docker | O Docker Desktop não estava em execução na conferência | `docker compose up -d` e conferir os painéis |
