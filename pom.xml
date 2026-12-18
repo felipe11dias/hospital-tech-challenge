@@ -6,9 +6,15 @@
 	<!--
 		POM pai do Tech Challenge Fase 3 — Sistema Hospitalar.
 		Responsabilidade única: centralizar versões e agregar os módulos.
-		A versão do Spring Boot é fixada pela constituição do projeto
-		(.specify/memory/constitution.md, seção "Stack Obrigatória") e justificada
-		em docs/adr/ADR-007-spring-boot-4-2.md.
+
+		Cada serviço nasce na arquitetura que a constituição 2.0.0 fixa para ele, já com as
+		regras ArchUnit que a provam em build (Princípio VI):
+		  agendamento-service  → Arquitetura Limpa, REST          (ADR-002)
+		  historico-service    → camadas, GraphQL de leitura      (ADR-003)
+		  notificacao-service  → camadas, sem API de negócio      (ADR-004)
+
+		A versão do Spring Boot é fixada pela constituição (.specify/memory/constitution.md,
+		seção "Stack Obrigatória") e justificada em docs/adr/ADR-012-spring-boot-4-2.md.
 	-->
 	<parent>
 		<groupId>org.springframework.boot</groupId>
@@ -27,35 +33,61 @@
 
 	<modules>
 		<module>agendamento-service</module>
-		<module>notificacao-service</module>
 		<module>historico-service</module>
+		<module>notificacao-service</module>
 	</modules>
 
 	<properties>
 		<java.version>21</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-		<spring-cloud.version>2026.0.0</spring-cloud.version>
+		<springdoc.version>3.3.0</springdoc.version>
+		<resilience4j.version>2.4.0</resilience4j.version>
 		<graphql-extended-scalars.version>24.0</graphql-extended-scalars.version>
+		<archunit.version>1.4.1</archunit.version>
+		<mongock.version>5.5.1</mongock.version>
 		<awaitility.version>4.3.0</awaitility.version>
 	</properties>
 
 	<dependencyManagement>
 		<dependencies>
+			<!-- Documentação interativa da API REST do agendamento (F6 FR-016) -->
 			<dependency>
-				<groupId>org.springframework.cloud</groupId>
-				<artifactId>spring-cloud-dependencies</artifactId>
-				<version>${spring-cloud.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
+				<groupId>org.springdoc</groupId>
+				<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+				<version>${springdoc.version}</version>
 			</dependency>
-			<!-- Scalar DateTime do GraphQL (usado por agendamento e historico a partir do Sprint 2) -->
+			<!-- Retry e circuit breaker no envio de e-mail do notificacao-service (F4 FR-012) -->
+			<dependency>
+				<groupId>io.github.resilience4j</groupId>
+				<artifactId>resilience4j-spring-boot4</artifactId>
+				<version>${resilience4j.version}</version>
+			</dependency>
+			<!-- Scalar DateTime do GraphQL — só o historico-service expõe GraphQL (ADR-005) -->
 			<dependency>
 				<groupId>com.graphql-java</groupId>
 				<artifactId>graphql-java-extended-scalars</artifactId>
 				<version>${graphql-extended-scalars.version}</version>
 			</dependency>
-			<!-- Espera ativa em testes de mensageria (Sprint 3) -->
+			<!-- Migrações do MongoDB do notificacao-service (ADR-015) -->
+			<dependency>
+				<groupId>io.mongock</groupId>
+				<artifactId>mongock-springboot-v3</artifactId>
+				<version>${mongock.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.mongock</groupId>
+				<artifactId>mongodb-springdata-v4-driver</artifactId>
+				<version>${mongock.version}</version>
+			</dependency>
+			<!-- Regras de arquitetura verificadas em build — Princípio VI da constituição -->
+			<dependency>
+				<groupId>com.tngtech.archunit</groupId>
+				<artifactId>archunit-junit5</artifactId>
+				<version>${archunit.version}</version>
+				<scope>test</scope>
+			</dependency>
+			<!-- Espera ativa em testes de mensageria (Sprints 3 e 4) -->
 			<dependency>
 				<groupId>org.awaitility</groupId>
 				<artifactId>awaitility</artifactId>
@@ -66,7 +98,7 @@
 	</dependencyManagement>
 
 	<dependencies>
-		<!-- Testes: valem para todos os modulos, por exigencia do Principio II da constituicao -->
+		<!-- Testes: valem para todos os módulos, por exigência do Princípio II da constituição -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
@@ -81,8 +113,8 @@
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
 					<configuration>
-						<!-- Nomes de teste carregam o codigo do criterio de aceite (F2_CA3_...),
-						     por isso o padrao padrao do surefire nao basta. -->
+						<!-- Nomes de teste carregam o código do critério de aceite (F2_CA3_...),
+						     por isso o padrão do surefire não basta. -->
 						<includes>
 							<include>**/*Test.java</include>
 							<include>**/*Tests.java</include>
