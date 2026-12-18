@@ -1,0 +1,46 @@
+<mxfile host="app.diagrams.net" version="24.7.5" type="device">
+  <diagram id="c4-nivel1-contexto" name="C4 Nivel 1 - Contexto">
+    <mxGraphModel dx="1100" dy="700" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1040" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="Diagrama de Contexto (C4 Nível 1) — Sistema Hospitalar" style="text;html=0;align=center;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="0" width="960" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="enfermeiro" value="Enfermeiro&#10;[Pessoa]&#10;Agenda, remarca e cancela consultas; consulta históricos" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#08427B;strokeColor=#052E56;fontColor=#FFFFFF;arcSize=8;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="medico" value="Médico&#10;[Pessoa]&#10;Faz o que o enfermeiro faz e registra o atendimento" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#08427B;strokeColor=#052E56;fontColor=#FFFFFF;arcSize=8;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="390" y="60" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="paciente" value="Paciente&#10;[Pessoa]&#10;Consulta o próprio histórico e recebe os avisos por e-mail" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#08427B;strokeColor=#052E56;fontColor=#FFFFFF;arcSize=8;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="740" y="60" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="sistema" value="Sistema Hospitalar&#10;[Sistema de software]&#10;Três microsserviços Spring Boot: agendamento (REST), histórico (GraphQL) e notificações (sem API), integrados por eventos" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#1168BD;strokeColor=#0B4884;fontColor=#FFFFFF;arcSize=8;fontSize=12;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="300" y="290" width="440" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="smtp" value="Servidor de e-mail&#10;[Sistema externo: SMTP]&#10;Em ambiente local, o Mailpit faz esse papel" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#FFFFFF;arcSize=8;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="740" y="520" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="Comandos e consultas&#10;[HTTPS: REST e GraphQL, JWT]" style="endArrow=block;html=0;fontSize=10;fontColor=#666666;strokeColor=#666666;rounded=0;edgeStyle=orthogonalEdgeStyle;align=center;verticalAlign=middle;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="enfermeiro" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="Comandos e consultas&#10;[HTTPS: REST e GraphQL, JWT]" style="endArrow=block;html=0;fontSize=10;fontColor=#666666;strokeColor=#666666;rounded=0;edgeStyle=orthogonalEdgeStyle;align=center;verticalAlign=middle;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="medico" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="Lê o próprio histórico&#10;[HTTPS: GraphQL, JWT]" style="endArrow=block;html=0;fontSize=10;fontColor=#666666;strokeColor=#666666;rounded=0;edgeStyle=orthogonalEdgeStyle;align=center;verticalAlign=middle;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="paciente" target="sistema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="Envia confirmações, alterações,&#10;cancelamentos e lembretes [SMTP]" style="endArrow=block;html=0;fontSize=10;fontColor=#666666;strokeColor=#666666;rounded=0;edgeStyle=orthogonalEdgeStyle;align=center;verticalAlign=middle;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="sistema" target="smtp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="Entrega o e-mail" style="endArrow=block;html=0;fontSize=10;fontColor=#666666;strokeColor=#666666;rounded=0;edgeStyle=orthogonalEdgeStyle;align=center;verticalAlign=middle;labelBackgroundColor=#FFFFFF;dashed=1;" edge="1" parent="1" source="smtp" target="paciente">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="nota" value="Situação: os serviços existem em esqueleto, com as regras ArchUnit (Sprint 0); as funcionalidades chegam a partir da Sprint 1; o servidor de e-mail de teste (Mailpit) já existe no docker-compose." style="text;html=0;align=left;verticalAlign=top;fontSize=10;fontColor=#555555;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="640" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

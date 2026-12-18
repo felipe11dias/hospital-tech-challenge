@@ -1,0 +1,164 @@
+# Agendamento — Arquitetura Limpa
+
+[← Índice](README.md) · Decisão: [ADR-002](../adr/ADR-002-arquitetura-limpa-no-agendamento.md) ·
+Specs: [F1](../../specs/001-autenticacao/spec.md), [F2](../../specs/002-agendar-consulta/spec.md),
+[F3](../../specs/003-modificar-consulta/spec.md)
+
+## 1. O que as aulas ensinam
+
+Fase 2, Arquiteturas Modernas — Clean Architecture (e-books em
+[`docs/referencias`](../referencias/README.md#aulas); a referência
+[`postech-fase2-restaurantes-app`](../referencias/projetos/postech-fase2-restaurantes-app/docs/arquitetura/README.md)
+aplica o mesmo conteúdo):
+
+- **[Aula 1](../referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-01-objetivos-conceitos-e-ideias.pdf)** (p. 6–8) — a Arquitetura Limpa
+  organiza o sistema em torno das regras de negócio; as dependências apontam de fora para dentro,
+  e o ganho é trocar banco ou framework com impacto mínimo nas regras e testá-las isoladamente.
+- **[Aula 2](../referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-02-entendendo-a-arquitetura.pdf)** (p. 5–11) — as quatro camadas
+  (Entidades, Casos de Uso, Adaptadores de Interface, Frameworks & Drivers); controllers e
+  gateways (p. 8–9); inversão de dependência (p. 9): as camadas internas declaram as interfaces de
+  que precisam, e o Spring fica restrito à última.
+- **[Aula 3](../referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-03-a-camada-entidades.pdf)** (p. 5–14) — entidades que validam o
+  próprio estado; o caso de uso com fábrica `create(gateway)` e método `run(dto)`, testado com o
+  gateway simulado (p. 13–14).
+- **[Aula 4](../referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-04-clean-code-em-testes-na-pratica.pdf)** (p. 10) — Arrange, Act,
+  Assert nos testes de unidade.
+- **[Aula 5](../referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-05-paradigmas-de-programacao-e-de-componentes.pdf)** (p. 3–10) —
+  Controller, Gateway e Presenter como a fronteira com o mundo exterior.
+- **[Aula 6](../referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-06-principios-de-design.pdf)** (p. 5–10) e
+  **[Aula 7](../referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-07-a-arquitetura.pdf)** (p. 5–8) — independência de frameworks;
+  controllers orquestram, gateways traduzem, presenters formatam.
+
+Da Fase 1: SOLID ([DIP, Aula 6](../referencias/aulas/fase-1/04-principios-do-solid/aula-06-dependency-inversion-principle.pdf)),
+padrões *Factory* e *Adapter* ([OO, Aula 3](../referencias/aulas/fase-1/03-paradigma-da-orientacao-a-objetos/aula-03-design-patterns-em-oo.pdf), p. 5–12)
+e REST com OpenAPI ([Spring MVC, Aulas 3](../referencias/aulas/fase-1/02-spring-mvc-apis-restful/aula-03-introducao-as-apis-restful.pdf) e
+[5](../referencias/aulas/fase-1/02-spring-mvc-apis-restful/aula-05-boas-praticas-e-manutencao.pdf)).
+
+Da Fase 3, o que entra neste serviço:
+[Segurança, Aula 1](../referencias/aulas/fase-3/01-seguranca-em-aplicacoes-java/aula-01-fundamentos-de-seguranca-em-aplicacoes.pdf) (`UserDetailsService`
+e BCrypt, p. 8–17; RBAC, p. 19–29),
+[Aula 2](../referencias/aulas/fase-3/01-seguranca-em-aplicacoes-java/aula-02-autenticacao-e-autorizacao.pdf) (JWT assinado com a chave privada e
+verificado com a pública, p. 6–8; par de chaves com OpenSSL, p. 10) e
+[Aula 3](../referencias/aulas/fase-3/01-seguranca-em-aplicacoes-java/aula-03-introducao-a-criptografia.pdf) (criptografia assimétrica, p. 5–8);
+[Mensageria, Aula 3](../referencias/aulas/fase-3/04-comunicacao-assincrona-com-kafka-e-rabbitmq/aula-03-produzindo-e-consumindo-mensagens-com-kafka.pdf) (produtor
+Kafka com chave, ordem por partição, p. 5) e [Aula 5](../referencias/aulas/fase-3/04-comunicacao-assincrona-com-kafka-e-rabbitmq/aula-05-implementacao-pratica-com-rabbitmq.pdf)
+(publicação numa exchange *topic*, p. 8).
+
+## 2. O que os autores dizem
+
+- **Martin, *Clean Architecture***, cap. 22: a regra de dependência — código só aponta para
+  dentro; cap. 20: casos de uso contêm as regras específicas da aplicação e recebem e devolvem
+  estruturas simples; cap. 11 (DIP): quem usa a abstração a declara, por isso as portas ficam em
+  `application`.
+- **Cockburn, *Writing Effective Use Cases***: um caso de uso por objetivo do ator, com cenário
+  principal e extensões — que aqui viram as exceções de negócio.
+- **Richardson, *Microservices Patterns***, cap. 3: a caixa de saída transacional (*transactional
+  outbox*) para publicar eventos sem transação distribuída.
+
+## 3. Como o serviço implementa
+
+```text
+br.com.fiap.hospital.agendamento
+├── domain           só JDK
+│   ├── entity/consulta   Consulta, StatusConsulta, Atendimento
+│   ├── entity/pessoa     Paciente, Medico, Enfermeiro
+│   ├── entity/usuario    Usuario, Perfil
+│   ├── vo                Cpf, Crm, Coren, Email, Motivo (records)
+│   └── exception         RegraDeNegocio, RecursoNaoEncontrado, ConflitoDeAgenda, ConflitoDeVersao
+├── application      só domain
+│   ├── usecase/consulta  Agendar, Buscar, Remarcar, Cancelar, RegistrarAtendimento
+│   ├── usecase/auth      CarregarCredencial, EmitirToken
+│   ├── policy/consulta   AgendaLivrePolicy (RN2)
+│   ├── gateway           IConsultaGateway, IPacienteGateway, IMedicoGateway, IUsuarioGateway,
+│   │                     IAnuncioGateway, ITokenGateway, IUnitOfWork, IPasswordEncoder
+│   └── dto               entradas dos casos de uso
+├── adapter          application + domain
+│   ├── controller        ConsultaController, AuthController
+│   ├── gateway           implementações das portas (entidade ↔ *Data)
+│   ├── datasource        I*DataSource + records *Data
+│   ├── service           ITokenEncoder, IAnuncioPublisher
+│   └── presenter         ConsultaPresenter → *View
+└── infrastructure   o único pacote com Spring
+    ├── main              CompositionConfig
+    ├── api/rest/spring   *RestController, request/response, ProblemDetail, security, springdoc
+    ├── persistence/jpa   *JpaEntity, *DataSourceJpa, TransactionalUnitOfWork
+    ├── messaging/rabbitmq RabbitConfig, AnuncioPublisherRabbit, varredura do canal RABBITMQ
+    ├── messaging/kafka   KafkaConfig, AnuncioPublisherKafka (chave consultaId), varredura do canal KAFKA
+    ├── token/jwt         JwtTokenEncoder (Nimbus, RS256)
+    └── crypto            BCryptPasswordEncoder
+```
+
+### Fluxo: agendar
+
+```text
+POST /api/v1/consultas
+  ConsultaRestController           infra: @PreAuthorize, validação sintática, If-Match/ETag
+    → ConsultaController.agendar   adapter: monta gateways e caso de uso
+      → IUnitOfWork.execute(...)
+          AgendarConsultaUseCase.run(dto)
+            Consulta.agendar(...)          domain: data futura, motivo ≤ 500
+            AgendaLivrePolicy              application: RN2 pela porta
+            consultaGateway.salvar(...)
+            anuncioGateway.registrar(...)  evento + uma entrega por canal, mesma transação (ADR-009, ADR-006)
+      ← após o commit: IAnuncioPublisher.publicarPendentes()   Kafka e RabbitMQ, cada um no seu canal
+    → ConsultaPresenter → ConsultaResponse   201 + Location + ETag
+```
+
+### Fluxo: obter token
+
+```text
+POST /api/v1/auth/token  (HTTP Basic)
+  cadeia de filtros Basic → UserDetailsService (infra)
+    → ICredencialReader → AuthController.credencialDe → CarregarCredencialUseCase
+  AuthRestController → AuthController.emitir → EmitirTokenUseCase
+    → ITokenGateway → TokenGateway (Usuario → claims) → ITokenEncoder → JwtTokenEncoder
+```
+
+### Onde mora cada regra das specs
+
+| Regra | Camada | Classe |
+| --- | --- | --- |
+| Data futura (F2 RN1), motivo ≤ 500, transições (F3 FR-013), observação obrigatória | domain | `Consulta`, `Atendimento` |
+| Agenda livre (F2 RN2) | application | `AgendaLivrePolicy` + índice único parcial no banco |
+| Anúncio na mesma transação (F2 FR-010) | application + infra | `IAnuncioGateway`, `IUnitOfWork` |
+| Versão divergente (F3 FR-009) e ausente (F3 FR-015) | infra + domain | `If-Match` → `ConflitoDeVersaoException` |
+| Perfil por operação (F1 FR-008) | infra | `@PreAuthorize` nos `*RestController` |
+| Autoria por referência (F2 FR-012, F3 FR-014) | application | o caso de uso recebe o `uid` do token como dado |
+
+## 4. Padrões adotados e por quê
+
+| Padrão | Onde | Problema que resolve |
+| --- | --- | --- |
+| Caso de uso por intenção | `application/usecase` | A regra de cada ação num lugar só, testável sem Spring |
+| Porta e adaptador (gateway) | `application/gateway` ↔ `adapter/gateway` | O caso de uso não conhece JPA, AMQP nem JWT |
+| Unidade de trabalho | `IUnitOfWork` | Transação sem `@Transactional` no núcleo |
+| Presenter | `adapter/presenter` | O formato de saída não vaza para o caso de uso |
+| Raiz de composição | `CompositionConfig` | Um único ponto conhece todas as implementações |
+| Caixa de saída por canal | `evento_publicado` + `evento_entrega` + uma varredura por canal | Anúncio nunca perdido, nunca de fato não gravado, e um broker fora do ar não segura o outro ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md)) |
+| Controle otimista | `versao` + `ETag`/`If-Match` | Edição concorrente não sobrescreve em silêncio |
+
+## 5. Desvios conscientes
+
+- **`ETag`/`If-Match` em vez de versão no corpo** — a referência não tinha edição concorrente
+  exposta; aqui o HTTP já padroniza o mecanismo ([ADR-005](../adr/ADR-005-rest-no-agendamento-graphql-no-historico.md)).
+- **Publicação pedida pelo adapter, depois do commit** — a referência não publicava eventos. A
+  chamada fica fora do caso de uso para que ele não dependa de "depois do commit", que é detalhe
+  da infraestrutura.
+- **Sem recuperação de senha nem e-mail** neste serviço — o e-mail é responsabilidade do
+  `notificacao-service`, por anúncio.
+- **Nomes em português** no domínio (constituição), em vez do inglês da referência.
+
+## 6. Como o build verifica
+
+As regras abaixo já rodam em `mvn verify` (28 no total), em
+`agendamento-service/src/test/java/br/com/fiap/hospital/agendamento/architecture`. Usam
+`allowEmptyShould(true)` para valer desde o pacote vazio, como na referência da Fase 2.
+
+- `ArchitectureTest` — `onionArchitecture()`: `domain` não depende de nada do projeto;
+  `application` só de `domain`; `adapter` nunca de `infrastructure`; Spring, JPA, AMQP, Security e
+  Nimbus só em `infrastructure`.
+- `InfrastructureModulesTest` — sem ciclos entre pacotes; cada biblioteca só no seu módulo;
+  sufixos `UseCase`, `Gateway`, `JpaEntity`, `RestController`; nenhum `@Component` em `adapter`.
+- Testes de unidade de entidades e casos de uso com JUnit, Mockito e AssertJ, sem contexto Spring.
+- MockMvc com `jwt()` para a matriz de permissões e os códigos HTTP; Testcontainers PostgreSQL, Kafka e
+  RabbitMQ para persistência e caixa de saída.
