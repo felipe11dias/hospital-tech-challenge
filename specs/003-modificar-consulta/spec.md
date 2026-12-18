@@ -1,212 +1,217 @@
-# Feature Specification: F3 — Modificar consulta
+# Feature Specification: F3 — Modificar consulta e registrar atendimento
 
 **Feature Branch**: `003-modificar-consulta`
 
-**Created**: 2026-11-23
+**Created**: 2026-12-16 · **Constituição**: 2.0.0
 
-**Status**: Draft
+**Status**: Aprovada para planejamento (`/speckit-plan`)
 
-**Input**: São três mudanças possíveis sobre uma consulta existente: remarcar (nova data e hora ou outro médico), cancelar, e registrar o atendimento (observações clínicas e marcação de realizada). Remarcar e cancelar são de médico e enfermeiro; registrar atendimento é só do médico. Cada mudança anuncia o fato para o resto do sistema e incrementa a versão da consulta.
+**Serviço**: `agendamento-service` — o único que edita consultas e o único escritor do atendimento
+clínico (ADR-001, ADR-011). REST (ADR-005), Arquitetura Limpa (ADR-002).
+
+**Input**: User description: "Médicos e enfermeiros modificam consultas existentes: remarcam,
+trocam o médico e cancelam. Só o médico registra o atendimento — observações clínicas e a
+marcação de REALIZADA —, que é a leitura do projeto para 'médicos podem editar o histórico'.
+Consulta cancelada ou realizada não muda mais, e duas edições simultâneas não se sobrescrevem.
+Cada alteração é anunciada, e o histórico a reflete."
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Enfermeiro remarca uma consulta (Priority: P1)
+### User Story 1 - Profissional remarca uma consulta (Priority: P1)
 
-Um enfermeiro muda a data e a hora de uma consulta AGENDADA, ou troca o médico responsável. A
-consulta passa a valer com os novos dados, sua versão aumenta e o sistema anuncia a alteração
-para que o paciente seja reavisado e o histórico corrigido.
+Um enfermeiro ou médico muda a data e a hora de uma consulta AGENDADA, ou troca o médico. A
+consulta vale com os novos dados, a versão aumenta e a alteração é anunciada.
 
-**Why this priority**: remarcação é o caso de uso mais frequente depois do agendamento, e é o
-que o enunciado chama de "modificar consultas existentes".
+**Why this priority**: é o "modificar consultas existentes" do enunciado.
 
-**Independent Test**: criar uma consulta, remarcá-la como enfermeiro e verificar a nova data, a
-versão incrementada e o anúncio de reagendamento emitido.
+**Independent Test**: criar, remarcar como enfermeiro e verificar data, versão e anúncio.
 
 **Acceptance Scenarios**:
 
-1. **Given** uma consulta com status AGENDADA, **When** um ENFERMEIRO a remarca para outra data
-   e hora futuras, **Then** a data e a hora mudam, a versão é incrementada e um anúncio de
-   "consulta reagendada" é emitido.
-2. **Given** uma consulta AGENDADA, **When** um ENFERMEIRO troca o médico responsável por outro
-   existente, **Then** o médico muda, a versão é incrementada e o anúncio de reagendamento é
-   emitido.
-3. **Given** uma consulta AGENDADA, **When** um MÉDICO a remarca, **Then** o resultado é o
-   mesmo da remarcação por enfermeiro.
-4. **Given** uma remarcação para um horário em que o novo médico já tem consulta não cancelada,
+1. **CA1** — **Given** uma consulta AGENDADA na versão 1, **When** um ENFERMEIRO a remarca para
+   outra data futura informando a versão 1, **Then** a data muda, a versão passa a 2 e um anúncio
+   de "consulta reagendada" é emitido.
+2. **CA2** — **Given** uma consulta AGENDADA, **When** um ENFERMEIRO troca o médico por outro
+   existente, **Then** o médico muda, a versão incrementa e o anúncio de reagendamento é emitido.
+3. **CA3** — **Given** uma consulta AGENDADA, **When** um MÉDICO a remarca, **Then** o resultado é
+   o mesmo.
+4. **CA4** — **Given** um horário em que o médico de destino já tem consulta não cancelada,
    **When** a remarcação é tentada, **Then** recebe erro de conflito de agenda e nada muda.
-5. **Given** uma remarcação para data e hora no passado, **When** é tentada, **Then** recebe
-   erro de validação e nada muda.
+5. **CA5** — **Given** uma data no passado, **When** a remarcação é tentada, **Then** recebe erro
+   de validação e nada muda.
 
 ---
 
 ### User Story 2 - Médico registra o atendimento (Priority: P1)
 
 Depois de atender, o médico registra as observações clínicas e marca a consulta como REALIZADA.
-Essa é a leitura que o projeto dá a "médico pode editar o histórico".
+É a leitura do projeto para "médicos podem editar o histórico" (ADR-011): o registro acontece no
+agendamento e chega ao histórico pelo anúncio.
 
-**Why this priority**: é o requisito que diferencia o perfil MÉDICO do ENFERMEIRO no enunciado;
-sem ele, os dois perfis seriam equivalentes.
+**Why this priority**: é o que diferencia MÉDICO de ENFERMEIRO no enunciado.
 
-**Independent Test**: criar uma consulta, registrar o atendimento como médico e verificar
-status REALIZADA, observações gravadas e anúncio emitido; repetir como enfermeiro e verificar a
-recusa.
+**Independent Test**: registrar como médico (sucesso) e como enfermeiro (recusa).
 
 **Acceptance Scenarios**:
 
-1. **Given** uma consulta AGENDADA e um MÉDICO autenticado, **When** registra o atendimento com
-   observações clínicas, **Then** a consulta passa a REALIZADA, as observações ficam gravadas,
-   a versão é incrementada e um anúncio de "consulta realizada" é emitido.
-2. **Given** um ENFERMEIRO autenticado, **When** tenta registrar o atendimento, **Then** recebe
-   recusa por falta de autorização e nada muda.
-3. **Given** um PACIENTE autenticado, **When** tenta registrar o atendimento, **Then** recebe
-   recusa por falta de autorização.
-4. **Given** um registro de atendimento com observações vazias, **When** é tentado, **Then**
-   recebe erro de validação: observação é obrigatória para marcar realizada.
+1. **CA6** — **Given** um ENFERMEIRO autenticado, **When** tenta registrar o atendimento, **Then**
+   recebe recusa por falta de autorização e nada muda.
+2. **CA7** — **Given** uma consulta AGENDADA e um MÉDICO autenticado, **When** registra o
+   atendimento com observações, **Then** a consulta passa a REALIZADA, as observações ficam
+   gravadas com o médico que as registrou, a versão incrementa e um anúncio de "consulta
+   realizada" é emitido carregando as observações.
+3. **CA8** — **Given** um PACIENTE autenticado, **When** tenta registrar o atendimento, **Then**
+   recebe recusa por falta de autorização.
+4. **CA9** — **Given** observações vazias, **When** o registro é tentado, **Then** recebe erro de
+   validação: observação é obrigatória para marcar REALIZADA.
 
 ---
 
 ### User Story 3 - Cancelamento (Priority: P2)
 
-Médico ou enfermeiro cancela uma consulta, opcionalmente informando o motivo. A consulta deixa
-de ocupar a agenda do médico e o lembrete pendente do paciente é descartado.
+Médico ou enfermeiro cancela uma consulta, com motivo opcional. Ela deixa de ocupar a agenda e o
+lembrete do paciente é descartado (F4).
 
-**Why this priority**: necessário para fechar o ciclo de vida da consulta e para liberar agenda,
-mas o sistema já entrega valor sem ele.
+**Why this priority**: fecha o ciclo de vida e libera agenda.
 
-**Independent Test**: cancelar uma consulta AGENDADA e verificar status CANCELADA, anúncio de
-cancelamento emitido e horário do médico novamente disponível.
+**Independent Test**: cancelar e verificar status, anúncio e horário livre.
 
 **Acceptance Scenarios**:
 
-1. **Given** uma consulta AGENDADA, **When** um ENFERMEIRO a cancela informando o motivo,
-   **Then** a consulta passa a CANCELADA, o motivo do cancelamento é registrado, a versão é
-   incrementada e um anúncio de "consulta cancelada" é emitido.
-2. **Given** uma consulta CANCELADA, **When** alguém tenta agendar outra para o mesmo médico no
-   mesmo horário, **Then** o agendamento é permitido.
-3. **Given** um PACIENTE autenticado, **When** tenta cancelar, **Then** recebe recusa por falta
-   de autorização.
+1. **CA10** — **Given** uma consulta AGENDADA, **When** um ENFERMEIRO a cancela informando o
+   motivo, **Then** ela passa a CANCELADA, o motivo e quem cancelou ficam registrados, a versão
+   incrementa e um anúncio de "consulta cancelada" é emitido.
+2. **CA11** — **Given** uma consulta CANCELADA, **When** alguém agenda outra para o mesmo médico
+   e instante, **Then** o agendamento é permitido.
+3. **CA12** — **Given** um PACIENTE autenticado, **When** tenta cancelar, **Then** recebe recusa
+   por falta de autorização.
 
 ---
 
 ### User Story 4 - Transições inválidas e edição concorrente são barradas (Priority: P2)
 
-Consulta já CANCELADA ou já REALIZADA não aceita mais mudanças, e duas pessoas editando a mesma
-consulta ao mesmo tempo não sobrescrevem silenciosamente uma à outra.
+Consulta CANCELADA ou REALIZADA não aceita mudanças, e duas edições a partir da mesma versão não
+se sobrescrevem em silêncio.
 
-**Why this priority**: protege a integridade do histórico clínico, que é a informação mais
-sensível do sistema.
+**Why this priority**: protege o registro clínico, a informação mais sensível do sistema.
 
-**Independent Test**: tentar cada transição proibida e verificar a recusa; executar duas edições
-a partir da mesma versão e verificar que a segunda falha.
+**Independent Test**: tentar cada transição proibida; submeter duas edições da mesma versão.
 
 **Acceptance Scenarios**:
 
-1. **Given** uma consulta CANCELADA, **When** alguém tenta remarcá-la, **Then** recebe erro de
-   regra de negócio e nada muda.
-2. **Given** uma consulta REALIZADA, **When** alguém tenta remarcá-la ou cancelá-la, **Then**
-   recebe erro de regra de negócio e nada muda.
-3. **Given** uma consulta CANCELADA, **When** um MÉDICO tenta registrar o atendimento, **Then**
-   recebe erro de regra de negócio.
-4. **Given** duas edições da mesma consulta iniciadas a partir da mesma versão, **When** ambas
-   são submetidas, **Then** a primeira é aplicada e a segunda falha por conflito de versão, sem
-   sobrescrever a primeira.
+1. **CA13** — **Given** uma consulta CANCELADA, **When** alguém tenta remarcá-la, **Then** recebe
+   erro de regra de negócio e nada muda.
+2. **CA14** — **Given** uma consulta REALIZADA, **When** alguém tenta remarcá-la ou cancelá-la,
+   **Then** recebe erro de regra de negócio e nada muda.
+3. **CA15** — **Given** uma consulta CANCELADA, **When** um MÉDICO tenta registrar o atendimento,
+   **Then** recebe erro de regra de negócio.
+4. **CA16** — **Given** duas edições da mesma consulta feitas a partir da mesma versão, **When**
+   ambas são submetidas, **Then** a primeira é aplicada e a segunda falha por versão divergente,
+   sem sobrescrever a primeira.
+5. **CA17** — **Given** uma edição que não informa a versão que está alterando, **When** é
+   submetida, **Then** é recusada por falta da versão, e nada muda.
 
 ### Edge Cases
 
-- O que acontece quando a remarcação informa a mesma data e hora atual da consulta? É aceita
-  como mudança sem efeito, a versão incrementa e o anúncio é emitido (o consumidor é
-  idempotente por identificador de anúncio, não por conteúdo).
-- O que acontece quando a remarcação não informa nenhum campo? É recusada como erro de
-  validação: ao menos um campo deve mudar.
-- O que acontece quando se troca o médico de uma consulta cuja data já passou mas que ainda
-  está AGENDADA? É recusada pela mesma regra de data futura.
-- O que acontece quando o identificador da consulta não existe? Erro de recurso não encontrado.
-- O que acontece com observações clínicas já registradas, quando o médico registra atendimento
-  de novo? A segunda tentativa é recusada, porque a consulta já está REALIZADA — observação
-  clínica não é reescrita neste escopo.
+- Remarcar para a mesma data e hora: aceito como alteração, versão incrementa, anúncio emitido.
+- Remarcação sem nenhum campo: erro de validação.
+- Trocar o médico de consulta AGENDADA cuja data já passou: recusado pela regra de data futura.
+- Consulta inexistente: erro de recurso não encontrado.
+- Segundo registro de atendimento: recusado, porque a consulta já está REALIZADA.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: O sistema MUST permitir a MEDICO e ENFERMEIRO alterar a data e hora e/ou o médico
-  responsável de uma consulta com status AGENDADA.
-- **FR-002**: O sistema MUST permitir a MEDICO e ENFERMEIRO cancelar uma consulta com status
-  AGENDADA, com motivo opcional.
-- **FR-003**: O sistema MUST permitir somente a MEDICO registrar observações clínicas e marcar
-  a consulta como REALIZADA.
-- **FR-004**: O sistema MUST recusar, por falta de autorização, qualquer uma destas operações
-  tentada por usuário de perfil PACIENTE.
-- **FR-005**: O sistema MUST aplicar à remarcação as mesmas regras de F2: data estritamente
-  futura e ausência de conflito na agenda do médico de destino.
-- **FR-006**: O sistema MUST recusar, com erro de regra de negócio, qualquer alteração sobre
-  consulta com status CANCELADA ou REALIZADA.
-- **FR-007**: O sistema MUST exigir observações clínicas não vazias para marcar uma consulta
-  como REALIZADA.
-- **FR-008**: Toda alteração aceita MUST incrementar a versão da consulta.
-- **FR-009**: O sistema MUST detectar edição concorrente por controle otimista de versão e
-  recusar a segunda alteração, sem perder a primeira.
-- **FR-010**: Toda alteração aceita MUST emitir exatamente um anúncio após a gravação ser
-  confirmada, com o tipo correspondente: reagendada, cancelada ou realizada. O anúncio MUST
-  carregar também as observações clínicas e o motivo de cancelamento, porque o serviço de
-  histórico precisa exibi-los e não pode consultar o agendamento (F5 FR-004 e FR-010).
-- **FR-011**: Nenhuma alteração recusada MUST emitir anúncio nem alterar a base.
-- **FR-012**: O sistema MUST recusar, com erro de recurso não encontrado, operação sobre
-  consulta inexistente ou com médico de destino inexistente.
-- **FR-013**: As transições de status permitidas MUST ser exatamente: AGENDADA → AGENDADA
-  (remarcação), AGENDADA → CANCELADA, AGENDADA → REALIZADA. Nenhuma outra.
-- **FR-014**: O sistema MUST registrar, como referência ao usuário autenticado, quem cancelou a
-  consulta e qual médico registrou o atendimento, do mesmo modo que a F2 FR-012 registra quem a
-  criou.
+- **FR-001**: MEDICO e ENFERMEIRO MUST poder alterar a data e hora e/ou o médico de uma consulta
+  AGENDADA.
+- **FR-002**: MEDICO e ENFERMEIRO MUST poder cancelar uma consulta AGENDADA, com motivo opcional.
+- **FR-003**: Somente MEDICO MUST poder registrar o atendimento — observações clínicas e marcação
+  de REALIZADA.
+- **FR-004**: PACIENTE MUST ser recusado por falta de autorização em todas estas operações.
+- **FR-005**: A remarcação MUST seguir as regras de F2: data estritamente futura e agenda livre no
+  médico de destino.
+- **FR-006**: Alteração sobre consulta CANCELADA ou REALIZADA MUST ser recusada com erro de regra
+  de negócio.
+- **FR-007**: Observações clínicas não vazias MUST ser exigidas para marcar REALIZADA.
+- **FR-008**: Toda alteração aceita MUST incrementar a versão.
+- **FR-009**: Edição concorrente MUST ser detectada por controle otimista de versão: a alteração
+  feita a partir de versão que não é mais a atual MUST ser recusada, sem perder a anterior.
+- **FR-010**: Toda alteração aceita MUST emitir exatamente um anúncio após a gravação confirmada,
+  do tipo correspondente (reagendada, cancelada ou realizada), registrado na mesma unidade de
+  gravação (como F2 FR-010). O anúncio MUST carregar as observações clínicas e o motivo do
+  cancelamento, porque o histórico os exibe e não pode consultar o agendamento (F5 FR-004 e
+  FR-010).
+- **FR-011**: Alteração recusada MUST NOT emitir anúncio nem alterar a base.
+- **FR-012**: Consulta inexistente ou médico de destino inexistente MUST resultar em erro de
+  recurso não encontrado.
+- **FR-013**: As transições permitidas MUST ser exatamente: AGENDADA → AGENDADA (remarcação),
+  AGENDADA → CANCELADA, AGENDADA → REALIZADA.
+- **FR-014**: Quem cancelou e qual médico registrou o atendimento MUST ser registrados como
+  referência (ao usuário e ao médico), como a F2 FR-012 registra quem criou.
+- **FR-015**: Toda edição de consulta existente MUST informar a versão que pretende alterar; sem
+  ela, a edição MUST ser recusada.
 
 ### Key Entities
 
-- **Consulta**: a mesma de F2, agora com ciclo de vida. Ganha motivo de cancelamento, quem
-  cancelou, e versão que muda a cada alteração.
-- **Atendimento**: o registro clínico de uma consulta que aconteceu — observações clínicas, o
-  médico que as registrou e o instante do registro. Existe no máximo um por consulta, e só
-  passa a existir quando a consulta é marcada como REALIZADA. É a única escrita exclusiva do
-  perfil MEDICO (ADR-006), e separá-la da consulta é o que torna essa exclusividade visível.
-- **Status da consulta**: AGENDADA, CANCELADA, REALIZADA — estados mutuamente exclusivos, com as
-  transições fixadas em FR-013.
+- **Consulta**: a de F2, com ciclo de vida: motivo do cancelamento, quem cancelou e versão que
+  muda a cada alteração.
+- **Atendimento**: registro clínico da consulta que aconteceu — observações, médico que as
+  registrou e instante. No máximo um por consulta, criado junto da marcação de REALIZADA. É a
+  única escrita exclusiva do MÉDICO (ADR-014).
+- **Status da consulta**: AGENDADA, CANCELADA, REALIZADA, com as transições de FR-013.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: 100% dos critérios de aceite desta spec têm teste automatizado nomeado com o
-  código do critério, e todos passam.
-- **SC-002**: 100% das transições de status proibidas são recusadas, sem alterar a base.
-- **SC-003**: Em teste de edição concorrente, a alteração perdida é sempre a segunda, e ela
-  falha de forma explícita — nunca silenciosamente.
-- **SC-004**: Para toda alteração aceita existe exatamente um anúncio do tipo correto; para
-  toda alteração recusada, nenhum.
-- **SC-005**: A distinção entre MEDICO e ENFERMEIRO no registro de atendimento é verificada por
-  teste em ambos os perfis.
+- **SC-001**: 100% dos critérios de aceite têm teste automatizado nomeado com o código do critério.
+- **SC-002**: 100% das transições proibidas são recusadas sem alterar a base.
+- **SC-003**: Em edição concorrente, a alteração perdida é sempre a segunda, e falha de forma
+  explícita.
+- **SC-004**: Toda alteração aceita tem exatamente um anúncio do tipo correto; toda recusada,
+  nenhum.
+- **SC-005**: A distinção entre MÉDICO e ENFERMEIRO no atendimento é testada nos dois perfis.
 
 ## Assumptions
 
-- Interpretação das permissões do enunciado (registrada como ADR-006): "editar o histórico"
-  significa registrar observações clínicas e marcar a consulta como realizada, e é exclusivo do
-  MÉDICO; "modificar consultas" (data, médico, cancelamento) vale para MÉDICO e ENFERMEIRO. O
-  enunciado não detalha, então esta leitura está documentada no README.
-- Uma consulta CANCELADA é estado final: não existe "reativar". Reagendar é criar uma consulta
-  nova.
-- Observação clínica é escrita uma única vez, junto com a marcação de realizada. Corrigir
-  observação depois está fora do escopo.
-- O conflito de versão é informado ao cliente como erro, para que ele recarregue e tente de
-  novo; não há resolução automática de conflito.
+- Interpretação das permissões conforme ADR-011, declarada no README.
+- CANCELADA é estado final; reagendar é criar uma consulta nova.
+- Observação clínica é escrita uma vez; correção posterior fora do escopo.
+- Conflito de versão é devolvido ao cliente, que relê e tenta de novo.
 
 ## Out of Scope
 
-- Correção ou histórico de alterações das observações clínicas (trilha de auditoria completa).
+- Correção e trilha de alterações das observações clínicas.
 - Reativação de consulta cancelada.
-- Notificação ao paciente (é F4) e atualização da cópia de leitura do histórico (é F5): esta
-  spec termina no anúncio emitido.
+- Envio de e-mail (F4) e atualização da cópia de leitura (F5).
 
 ## Dependencies
 
-- Depende de F1 (`001-autenticacao`) para perfil e autorização, e de F2
-  (`002-agendar-consulta`) para a existência da consulta e das regras RN1 e RN2.
-- Os anúncios emitidos aqui são consumidos por F4 (`004-notificacao`) e F5
-  (`005-historico-graphql`); o formato é o contrato de eventos do roadmap.
+- F1 (perfil e autoria) e F2 (consulta e regras RN1 e RN2).
+- Contrato REST (rotas, versão e códigos de erro):
+  [roadmap, seção Contratos](../../docs/roadmap.md#contratos) e ADR-005.
+- Consumidores dos anúncios: F4 e F5.
+
+## Rastreabilidade com o enunciado
+
+Trechos do [enunciado](../../docs/desafio/) atendidos por esta funcionalidade:
+
+| Trecho | Requisitos e critérios |
+| --- | --- |
+| §2 — "médicos e enfermeiros poderão [...] modificar consultas existentes" | FR-001, FR-002, FR-005 · CA1–CA5, CA10, CA11 |
+| §1 — "Médicos: podem visualizar e editar o histórico de consultas" | FR-003, FR-007 · CA6–CA9 (leitura do ADR-011) |
+| §1 — "Pacientes: podem visualizar apenas as suas consultas" (e não editam) | FR-004 · CA8, CA12 |
+| §3 — "Serviço de Agendamento: responsável pela [...] edição das consultas" | FR-006, FR-008, FR-009, FR-013, FR-015 · CA13–CA17 |
+| §4 — "deve enviar uma mensagem [...] quando uma consulta for [...] editada" | FR-010, FR-011 |
+
+## Referências
+
+Índice completo em [`docs/referencias`](../../docs/referencias/README.md).
+
+- Decisões: [ADR-002](../../docs/adr/ADR-002-arquitetura-limpa-no-agendamento.md), [ADR-005](../../docs/adr/ADR-005-rest-no-agendamento-graphql-no-historico.md) (`ETag` e `If-Match`), [ADR-009](../../docs/adr/ADR-009-caixa-de-saida-e-publicacao-apos-o-commit.md), [ADR-011](../../docs/adr/ADR-011-interpretacao-das-permissoes.md) ("editar o histórico" = registrar o atendimento), [ADR-014](../../docs/adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md) (atendimento em tabela própria).
+- Fase 1, Spring MVC: [Aula 3](../../docs/referencias/aulas/fase-1/02-spring-mvc-apis-restful/aula-03-introducao-as-apis-restful.pdf) (p. 6–10: métodos e códigos HTTP); [Aula 5](../../docs/referencias/aulas/fase-1/02-spring-mvc-apis-restful/aula-05-boas-praticas-e-manutencao.pdf) (p. 4–8: documentação e versionamento da API).
+- Fase 2, Clean Architecture: [Aula 3](../../docs/referencias/aulas/fase-2/04-arquiteturas-modernas-clean-architecture/aula-03-a-camada-entidades.pdf) (p. 5–12: transições de estado na entidade, casos de uso).
+- Fase 2, Spring Data: [Aula 3](../../docs/referencias/aulas/fase-2/02-spring-data-jpa-sql-e-nosql/aula-03-integracao-com-sql-mysql.pdf) (p. 10: transações).
+- Fase 3, Segurança: [Aula 1](../../docs/referencias/aulas/fase-3/01-seguranca-em-aplicacoes-java/aula-01-fundamentos-de-seguranca-em-aplicacoes.pdf) (p. 19–29: autorização por papel).
+- Normas: [RFC 9110](../../docs/referencias/normas/rfc9110.txt) (`ETag`, `If-Match`, 412), [RFC 6585](../../docs/referencias/normas/rfc6585.txt) (428), [RFC 9457](../../docs/referencias/normas/rfc9457.txt).

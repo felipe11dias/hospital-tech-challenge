@@ -1,7 +1,7 @@
 # Specification Quality Checklist: F5 — Histórico do paciente via GraphQL
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-23
+**Created**: 2026-12-16 · **Constituição**: 2.0.0
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -22,6 +22,12 @@
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
 
+## Traceability
+
+- [x] Every requirement of the challenge statement covered by this feature maps to at least one FR
+- [x] Every decision the spec relies on points to its ADR
+- [x] Every lesson cited points to the e-book and page in `docs/referencias`
+
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria
@@ -31,8 +37,13 @@
 
 ## Notes
 
-- Validação executada em 2026-11-23, iteração 1, sem itens reprovados.
-- Nenhum marcador [NEEDS CLARIFICATION] permaneceu: tamanho de página padrão, período padrão por consulta e consistência eventual estão em Assumptions.
-- FR-014 (resolução em lote) e SC-004 (no máximo 2 consultas ao banco) citam um número verificável, não a técnica usada para chegar nele. 'GraphQL' aparece no título porque o enunciado o exige nominalmente como requisito.
-- Itens marcados incompletos exigiriam atualização da spec antes de `/speckit-clarify` ou
-  `/speckit-plan`. Como todos passaram, esta spec está liberada para `/speckit-plan`.
+- Validado em 2026-12-16 contra a constituição 2.0.0, sem itens reprovados.
+- Todo critério de aceite tem código (CA1, CA2, ...), que é o prefixo do nome do teste
+  (`F<n>_CA<m>_descricaoCurta`, Princípio II).
+- A linha "Serviço" no cabeçalho diz onde a funcionalidade vive; não é detalhe de implementação,
+  é a fronteira do ADR-001.
+- As seções "Rastreabilidade com o enunciado" e "Referências" ligam a spec ao enunciado, aos
+  ADRs e às aulas; citar uma aula ou uma norma não prescreve implementação.
+- FR-016: a API do histórico é só de leitura; as observações chegam pelo anúncio de consulta realizada.
+- CA14 e CA15 cobrem o motivo do cancelamento e as observações vindos dos anúncios (F3 FR-010).
+- FR-017 e CA17: a cópia de leitura é reconstruível relendo o canal do histórico (Kafka, tópico compactado).
