@@ -500,7 +500,7 @@ LAYOUTS = {
         ),
         "titulo_enums": "Dominios fechados — no PostgreSQL viram VARCHAR + CHECK, nao tipo ENUM nativo",
         "largura": 2100,
-        "altura": 990,
+        "altura": 1230,
         "desenhar_grupos": False,
         "rotulo_grupos": {},
         "posicoes": {
@@ -511,14 +511,16 @@ LAYOUTS = {
             "paciente": (900, 180),
             "medico": (900, 480),
             "evento_publicado": (1295, 180),
-            "atendimento": (1295, 480),
+            "evento_entrega": (1295, 450),
+            "atendimento": (1295, 720),
             "consulta": (1690, 180),
         },
         "posicoes_enums": {
-            "nome_perfil": (110, 760),
-            "status_consulta": (505, 760),
-            "tipo_evento": (900, 760),
-            "status_publicacao": (1295, 760),
+            "nome_perfil": (110, 1000),
+            "status_consulta": (505, 1000),
+            "tipo_evento": (900, 1000),
+            "status_publicacao": (1295, 1000),
+            "canal_publicacao": (1690, 1000),
         },
     },
     "v3-notificacao": {
@@ -528,12 +530,12 @@ LAYOUTS = {
             "nenhuma FK atravessa a fronteira"
         ),
         "nota_legenda": (
-            "Tracejado = vinculo logico que viaja dentro do anuncio do RabbitMQ, nao chave "
+            "Tracejado = vinculo logico que viaja dentro do anuncio, nao chave "
             "estrangeira. O grupo MongoDB mostra colecoes: os tipos sao da notacao do diagrama."
         ),
         "titulo_enums": "Dominios fechados — no PostgreSQL viram VARCHAR + CHECK, nao tipo ENUM nativo",
         "largura": 2500,
-        "altura": 1050,
+        "altura": 1440,
         "desenhar_grupos": True,
         "rotulo_grupos": {
             "banco_agendamento": "banco agendamento · PostgreSQL · dono das escritas",
@@ -547,18 +549,20 @@ LAYOUTS = {
             "paciente": (900, 180),
             "medico": (900, 480),
             "evento_publicado": (1295, 180),
-            "atendimento": (1295, 480),
+            "evento_entrega": (1295, 450),
+            "atendimento": (1295, 720),
             "consulta": (1690, 180),
             "notificacao": (2085, 180),
             "evento_processado": (2085, 570),
         },
         "posicoes_enums": {
-            "nome_perfil": (110, 800),
-            "status_consulta": (505, 800),
-            "tipo_evento": (900, 800),
-            "status_publicacao": (1295, 800),
-            "tipo_notificacao": (1690, 800),
-            "status_notificacao": (2085, 800),
+            "nome_perfil": (110, 1040),
+            "status_consulta": (505, 1040),
+            "tipo_evento": (900, 1040),
+            "status_publicacao": (1295, 1040),
+            "canal_publicacao": (1690, 1040),
+            "tipo_notificacao": (2085, 1040),
+            "status_notificacao": (2085, 1180),
         },
         "vinculos_logicos": [
             {"de": "consulta.id", "para": "notificacao.consulta_id", "meio": 2035},
@@ -571,7 +575,7 @@ LAYOUTS = {
             "(notificacao) · um banco por servico"
         ),
         "nota_legenda": (
-            "Tracejado = vinculo logico no anuncio do RabbitMQ; medico.id chega ao historico do mesmo "
+            "Tracejado = vinculo logico no anuncio (Kafka ou RabbitMQ); medico.id chega ao historico do mesmo "
             "modo (omitido para nao cruzar linhas). O grupo MongoDB mostra colecoes, nao tabelas."
         ),
         "titulo_enums": "Dominios fechados — no PostgreSQL viram VARCHAR + CHECK, nao tipo ENUM nativo",
@@ -591,7 +595,8 @@ LAYOUTS = {
             "paciente": (900, 180),
             "medico": (900, 480),
             "evento_publicado": (1295, 180),
-            "atendimento": (1295, 480),
+            "evento_entrega": (1295, 450),
+            "atendimento": (1295, 720),
             "consulta": (1690, 180),
             "notificacao": (2085, 340),
             "evento_processado": (2085, 730),
@@ -604,8 +609,9 @@ LAYOUTS = {
             "status_consulta": (505, 1050),
             "tipo_evento": (900, 1050),
             "status_publicacao": (1295, 1050),
-            "tipo_notificacao": (1690, 1050),
-            "status_notificacao": (2085, 1050),
+            "canal_publicacao": (1690, 1050),
+            "tipo_notificacao": (2085, 1050),
+            "status_notificacao": (2480, 1050),
         },
         "vinculos_logicos": [
             {"de": "consulta.id", "para": "consulta_historico.consulta_id", "meio": 2440},
