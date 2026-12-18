@@ -67,7 +67,7 @@ pacotes documentados e as regras ArchUnit que a provam; as funcionalidades come�
 
 | Item | Tipo | Próximo passo |
 | --- | --- | --- |
-| PDFs das aulas em commits antigos da `main` (os novos ficam fora do Git) | risco | Decisão do autor ([auditoria 5.1](../auditoria/auditoria-da-concepcao.md#51-e-books-com-dado-pessoal-num-repositório-público)) |
+| PDFs das aulas em commits antigos da `main` (os novos ficam fora do Git) | risco aceito | Histórico mantido por decisão do autor em 2026-12-18 ([auditoria 5.1](../auditoria/auditoria-da-concepcao.md#51-e-books-com-dado-pessoal-num-repositório-público)) |
 | Leitura do enunciado sobre GraphQL no agendamento | risco | Confirmar com o professor antes da Sprint 2 |
 | Subida da infraestrutura não verificada | pendência | `docker compose up -d` com o Docker em execução |
 | `JAVA_HOME` não definido no ambiente local | observação | O build rodou apontando para o JDK 21 instalado; o CI não é afetado |
