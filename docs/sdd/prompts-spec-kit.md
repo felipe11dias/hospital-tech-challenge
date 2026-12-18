@@ -17,7 +17,9 @@ Ordem canônica do fluxo, fixada na constituição:
 
 ---
 
-## O que já foi executado (Sprint 0)
+## O que já foi executado
+
+### Sprint 0 — primeiros rascunhos (2026-11-23)
 
 | Prompt | Comando | Saída |
 | --- | --- | --- |
@@ -37,6 +39,26 @@ Ordem canônica do fluxo, fixada na constituição:
 > validar contra o checklist de qualidade em `checklists/requirements.md`, zero marcadores
 > `[NEEDS CLARIFICATION]` pendentes). Cada prompt abaixo é o que reproduz individualmente a sua
 > spec, caso ela precise ser regerada.
+
+### Sprint 0 — concepção (2026-12-16)
+
+| Prompt | Comando | Saída |
+| --- | --- | --- |
+| [C1](#c1--uma-arquitetura-por-serviço) | pedido direto, sem comando do Spec Kit | constituição 2.0.0, ADR-001 a ADR-015, F1 a F6, [`roadmap.md`](../roadmap.md), [`arquitetura/`](../arquitetura/README.md) |
+| [C2](#c2--mensageria-por-consumidor-e-das) | pedido direto; skill `dtec-docs` para o DAS | [ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md), caixa de saída por canal no modelo, Kafka no compose, [`DAS/`](../DAS/DAS-sistema-distribuido.md), [`c4/`](../c4/) |
+| [C3](#c3--referências-e-revisão) | pedido direto | [`referencias/`](../referencias/README.md), referências em cada ADR, F1 a F6 revisadas, [auditoria](../auditoria/auditoria-da-concepcao.md) |
+| [C4](#c4--esqueletos-archunit-e-versionamento) | pedido direto; skill `git-branch-and-commit` | três módulos com ArchUnit, DAS 1.0, parâmetros fixados, branches e commits |
+
+> P0 a P6 são os **primeiros rascunhos** das specs, anteriores à abordagem fixada na
+> constituição 2.0.0. Continuam aqui como origem dos requisitos, mas regerar uma spec a partir
+> deles não produziria a spec atual. Para regerar uma spec hoje, use o texto da seção *Input* da
+> própria `spec.md`.
+
+### Sprint 1 — esqueletos e segurança (F1)
+
+| Prompt | Comando | Saída |
+| --- | --- | --- |
+| [P7](#p7--f1-autenticação-plano) | `/speckit-plan` | `specs/001-autenticacao/plan.md` — **a executar** |
 
 ---
 
@@ -246,6 +268,132 @@ cada envio de código com resultado visível. Escreva em português do Brasil.
 
 ---
 
+## C1 — Uma arquitetura por serviço
+
+**Comando:** nenhum — pedido direto, com perguntas de esclarecimento. **Sprint:** 0
+
+Pedido, em resumo: o agendamento em Arquitetura Limpa; o histórico de consultas com GraphQL, numa
+arquitetura mais simples; bancos independentes no agendamento e no histórico, partindo do modelo
+de dados já desenhado; e a "Separação em mais de um serviço" do enunciado refletida em tudo —
+requisitos, roadmap, ADRs e infraestrutura.
+
+Respostas às perguntas de esclarecimento, que fixaram o desenho:
+
+| Pergunta | Resposta | Onde ficou |
+| --- | --- | --- |
+| Estilo da API do agendamento | REST | [ADR-005](../adr/ADR-005-rest-no-agendamento-graphql-no-historico.md) |
+| Onde vive o registro clínico (observações) | No agendamento; o histórico recebe pelo anúncio | [ADR-011](../adr/ADR-011-interpretacao-das-permissoes.md), F3, F5 FR-016 |
+| Arquitetura do histórico | Camadas, como o projeto de referência da Fase 1 | [ADR-003](../adr/ADR-003-camadas-no-historico.md) |
+| Referências | Projetos `postech-*` do autor e as aulas da FIAP | [`referencias/`](../referencias/README.md) |
+
+---
+
+## C2 — Mensageria por consumidor e DAS
+
+**Comando:** nenhum para a avaliação e o ADR; skill `dtec-docs` para os DAS e os diagramas C4.
+**Sprint:** 0
+
+Pedido, em resumo: avaliar o Kafka para levar os anúncios ao histórico e o RabbitMQ para as
+notificações, e se o PostgreSQL atende o histórico; depois, um DAS do sistema distribuído e um de
+cada serviço, com os diagramas C4 e as imagens do modelo de dados.
+
+| Pergunta da avaliação | Conclusão | Onde ficou |
+| --- | --- | --- |
+| Kafka para o histórico se justifica? | Sim, pela ordem por consulta, pela releitura e pelo tópico compactado; não por ser mais rápido nem síncrono: a consistência é eventual | [ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md), [F5 FR-017](../../specs/005-historico-graphql/spec.md) |
+| RabbitMQ para as notificações se justifica? | Sim: confirmação por mensagem, retry que não bloqueia as outras mensagens, DLQ | ADR-006, [DAS das notificações](../DAS/DAS-notificacoes.md) |
+| PostgreSQL atende o histórico? | Sim: consultas por paciente e período, upsert condicional por versão numa instrução, volume pequeno | [DAS do histórico](../DAS/DAS-historico.md#5-persistência) |
+| Como publicar em dois brokers sem perder anúncio? | Caixa de saída com uma entrega por canal (`evento_entrega`) | [`db/README.md`](../db/README.md#a-caixa-de-saída), [F2 FR-010](../../specs/002-agendar-consulta/spec.md) |
+
+---
+
+## C3 — Referências e revisão
+
+**Comando:** nenhum — pedido direto. **Sprint:** 0
+
+Pedido, em resumo: guardar no projeto as aulas de cada fase do portal da FIAP e os projetos de
+referência do GitHub; revisar roadmap, DAS, ADRs e demais documentos com as referências das aulas
+e dos projetos; e reescrever cada spec.
+
+| Item | Resultado |
+| --- | --- |
+| Aulas | 63 e-books, por fase e disciplina, em [`referencias/aulas`](../referencias/README.md#aulas); as videoaulas ficam no portal |
+| Projetos | 4 cópias sem histórico do Git, com o commit de origem, em [`referencias/projetos`](../referencias/README.md#projetos-de-referência) |
+| Citações | Cada ADR com seção de referências (fase, disciplina, aula, página); specs com as aulas de apoio |
+| Conferência | [Auditoria da concepção](../auditoria/auditoria-da-concepcao.md) |
+
+---
+
+## C4 — Esqueletos, ArchUnit e versionamento
+
+**Comando:** nenhum — pedido direto; skill `git-branch-and-commit` para branches e commits.
+**Sprint:** 0
+
+Pedido, em resumo: revisar cada DAS, ADR e documento ainda em rascunho e finalizá-lo, com uma
+leitura mais simples para um arquiteto; propagar cada ajuste para o roadmap e os documentos que o
+refletem; criar cada projeto na sua arquitetura, com as dependências; modelar a arquitetura com
+ArchUnit; e versionar tudo em branches, commits, push e merge na `main`.
+
+| Item | Resultado |
+| --- | --- |
+| Documentos | DAS 1.0 com resumo para o arquiteto; parâmetros técnicos fixados; ADRs com resumo de uma linha; specs aprovadas para planejamento |
+| Projetos | Três módulos Maven com as dependências da stack e um `package-info` por pacote |
+| ArchUnit | 54 regras, verdes; uma violação proposital quebra o build |
+| Versionamento | Uma branch por grupo de ajustes, commit no modelo de merge request, merge na `main` |
+
+---
+
+## P7 — F1 Autenticação (plano)
+
+**Comando:** `/speckit-plan` · **Feature:** `specs/001-autenticacao` · **Sprint:** 1
+
+**Pré-requisito.** O `setup-plan.ps1` resolve a feature por `.specify/feature.json`, não pela
+branch. Confira que ele aponta para `specs/001-autenticacao` antes de rodar.
+
+```text
+Gere o plano de implementação da F1 (Autenticação e perfis de acesso), lendo a spec em
+specs/001-autenticacao/spec.md e obedecendo à constituição em .specify/memory/constitution.md.
+
+Escopo: os três módulos e as suas regras ArchUnit já existem (Sprint 0); esta sprint acrescenta
+o Dockerfile com um target por serviço e o bloco de cada um no docker-compose. A F1 em si
+toca dois serviços: o agendamento-service emite (cadastro, perfis, pessoas, POST
+/api/v1/auth/token) e o historico-service verifica (FR-011: só a chave pública).
+
+Restrições que o plano NÃO pode contrariar:
+- Agendamento em Arquitetura Limpa conforme ADR-002 e docs/arquitetura/agendamento-arquitetura-limpa.md:
+  domain só JDK; application só domain; adapter nunca infrastructure; Spring só em
+  infrastructure; transação pela porta IUnitOfWork; composição em CompositionConfig;
+  @PreAuthorize nos *RestController. O UserDetailsService da infraestrutura chama
+  ICredencialReader → AuthController → CarregarCredencialUseCase; a emissão é
+  EmitirTokenUseCase → ITokenGateway → ITokenEncoder → JwtTokenEncoder.
+- Histórico em camadas conforme ADR-003 e docs/arquitetura/historico-camadas.md; nesta sprint só o
+  pacote security e o esqueleto das camadas, sem tabelas.
+- Notificações em camadas conforme ADR-004; nesta sprint só o esqueleto.
+- Modelo de dados de docs/db/v1-identidade-e-cadastros.dbml, em V1__identidade_e_cadastros.sql;
+  não redesenhar tabela nem coluna (ADR-013).
+- Claims do ADR-007: sub, uid, roles (sem prefixo), pacienteId (só PACIENTE), iss, exp de 1 h.
+  Chave privada por volume; o serviço não inicia sem ela.
+- Duas cadeias de filtros no agendamento: HTTP Basic só em /api/v1/auth/token; JWT stateless no
+  resto. Actuator health/info/prometheus, Swagger UI e GraphiQL liberados só no perfil local.
+- Erros REST em ProblemDetail.
+- Cada critério (CA1 a CA14) com o teste que o prova, nomeado F1_CA<m>_descricaoCurta, e a camada
+  em que o teste roda. CA11 a CA13 dependem de F2 e F3: diga o que é testável agora sem inventar
+  endpoint.
+
+Entregue: a classe de cada serviço e camada, as migrações, o contrato do POST /api/v1/auth/token
+(sucesso e a resposta única de FR-009), as regras ArchUnit de cada módulo, a estratégia de teste
+por nível e as decisões que exigem novo ADR.
+```
+
+| Trecho | Por que |
+| --- | --- |
+| **Os módulos já existem** | A Sprint 0 criou os módulos e as regras ArchUnit; o plano não pode recriá-los nem afrouxar uma regra para caber uma classe (Princípio VI). |
+| **Camada de cada classe** | Regra do fluxo na constituição 2.0.0: todo plano diz serviço e camada. É onde a Arquitetura Limpa costuma ser violada pela primeira vez. |
+| **Cadeia do UserDetailsService** | O Spring Security exige um `UserDetailsService`, que é detalhe de infraestrutura; sem a cadeia explícita, ele acessaria o repositório JPA direto, furando o núcleo. |
+| **Claims com `uid`** | A autoria por referência (F2 FR-012) precisa da identificação do usuário, não do login (F1 FR-014). |
+| **CA11 a CA13** | Dependem de operações de F2 e F3; o Princípio I proíbe antecipá-las. |
+
+---
+
 ## Padrão para os próximos prompts
 
 ### O que todo prompt de `/speckit-specify` deste projeto precisa ter
@@ -257,7 +405,8 @@ cada envio de código com resultado visível. Escreva em português do Brasil.
 | **Comportamento no caminho infeliz** | Sem isso, a spec só descreve o caminho feliz e os testes negativos somem | "Quando a regra é violada, nada é gravado e nada é anunciado" |
 | **Fronteira de escopo explícita** | Evita que o modelo invente requisito | "Fora do escopo: pagamento, convênio, agenda de salas" |
 | **Padrão para o que o enunciado não diz** | Evita marcador `[NEEDS CLARIFICATION]` que travaria o fluxo | "Duração padrão assumida em 30 minutos" |
-| **Idioma** | O domínio é nomeado em português (Princípio VI) | "Escreva em português do Brasil" |
+| **Serviço** | Cada funcionalidade vive num serviço (ADR-001); a spec diz qual no cabeçalho | "Serviço: agendamento-service" |
+| **Idioma** | O domínio é nomeado em português (constituição) | "Escreva em português do Brasil" |
 
 ### O que **não** colocar
 
@@ -267,22 +416,25 @@ cada envio de código com resultado visível. Escreva em português do Brasil.
 
 ### `/speckit-plan` (Sprints 1 a 6)
 
+Este é o molde; a instância da F1 é o [P7](#p7--f1-autenticação-plano).
+
 ```text
 Gere o plano de implementação da <F#>, lendo a spec em specs/<NNN-nome>/spec.md e obedecendo
 à constituição em .specify/memory/constitution.md.
 
 Restrições que o plano NÃO pode contrariar:
-- Stack fixada na seção "Stack Obrigatória" da constituição (Java 21, Spring Boot 4.2.0,
-  PostgreSQL 16 + Flyway, RabbitMQ 4 via Spring AMQP, Spring for GraphQL schema-first).
-- Camadas: controller sem regra de negócio, regra só em service, entidade JPA nunca na borda da
-  API (DTO record), injeção por construtor.
-- Um banco por serviço; nenhum serviço lê tabela de outro; integração somente por evento.
-- Cada critério de aceite da spec precisa aparecer no plano com o teste que o prova e o nome
-  desse teste no formato F<n>_CA<m>_descricaoCurta.
+- Stack da seção "Stack Obrigatória" da constituição.
+- A arquitetura do serviço, conforme docs/arquitetura/: Arquitetura Limpa no agendamento
+  (ADR-002), camadas no histórico (ADR-003) e nas notificações (ADR-004). Diga o serviço e a
+  camada de cada classe.
+- REST com ProblemDetail e ETag/If-Match no agendamento; GraphQL só de leitura no histórico
+  (ADR-005). Contratos conforme docs/roadmap.md#contratos.
+- Um banco por serviço; integração somente por evento, publicado pela caixa de saída (ADR-009) e
+  consumido de forma idempotente (ADR-010).
+- Cada critério de aceite com o teste que o prova, nomeado F<n>_CA<m>_descricaoCurta.
 
-Entregue: estrutura de pacotes afetada, migrações Flyway necessárias, contratos (schema GraphQL
-ou endpoint REST), pontos de autorização, estratégia de teste por nível da pirâmide e decisões
-que exigem novo ADR.
+Entregue: classes por serviço e camada, migrações, contratos, pontos de autorização, regras
+ArchUnit afetadas, estratégia de teste por nível e decisões que exigem novo ADR.
 ```
 
 ### `/speckit-tasks` (Sprints 1 a 6)
