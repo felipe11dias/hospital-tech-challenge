@@ -81,7 +81,7 @@ specs/001-autenticacao/
 │   ├── auth-token.openapi.yaml   # POST /api/v1/auth/token
 │   └── jwt-claims.md             # claims, verificação e respostas 401/403
 ├── checklists/requirements.md
-└── tasks.md              # /speckit-tasks (próximo passo)
+└── tasks.md              # 56 tarefas, T001–T056
 ```
 
 ### Source Code (repository root)
@@ -90,6 +90,7 @@ Só arquivos novos ou alterados. Os pacotes e os `package-info` já existem (Spr
 
 ```text
 Dockerfile                                         # novo: build + alvos agendamento, historico, notificacao
+.dockerignore                                      # novo: target/, certs/, .git/ fora do contexto de build
 docker-compose.yml                                 # + blocos agendamento, historico, notificacao
 .env.example                                       # + JWT_PRIVATE_KEY, JWT_PUBLIC_KEY (caminhos, não chaves)
 
