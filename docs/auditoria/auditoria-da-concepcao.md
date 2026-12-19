@@ -95,8 +95,9 @@ O PDF do enunciado (`docs/desafio/`) não tem a marca.
    commits antigos da `main` (a pasta `docs/aulas`, antes da organização por fase). Tirá-los
    exigiria reescrever o histórico (`git filter-repo`) e `push --force`, invalidando os clones
    existentes; o autor preferiu preservar o histórico. Nenhum commit novo versiona e-book. A F6
-   FR-013 e o SC-006 pedem "nenhum ponto do histórico", então a decisão ainda precisa ser
-   conciliada com a spec antes da Sprint 6 (ver as pendências).
+   FR-013 e o SC-006 foram ajustados para refletir isso: segredos continuam proibidos em todo o
+   histórico (a busca não achou nenhum); dado pessoal, na versão entregue e nos commits desde
+   2026-12-18, com os commits antigos como exceção registrada.
 3. A documentação cita as aulas por título e página, resumindo, sem transcrever; ela não
    depende dos PDFs estarem publicados.
 
@@ -109,7 +110,6 @@ copiados sem a pasta `.git` e conferidos: nenhuma chave privada nem arquivo `.pe
 
 | Pendência | Por que ficou | Como resolver |
 | --- | --- | --- |
-| Conciliar a F6 FR-013 e o SC-006 com o histórico mantido (5.1) | Os commits antigos ainda têm os PDFs com marca d'água | Antes da Sprint 6: ajustar a redação da spec ou reescrever o histórico |
 | Validar o ADR-005 com o professor | O título da §2 do enunciado admite outra leitura | Pergunta nas lives ou no Discord, antes da Sprint 2 |
 | Videoaulas | Ficam no portal; não são distribuídas como arquivo | Consultar no portal quando necessário |
 | Subir a infraestrutura com o Docker | O Docker Desktop não estava em execução na conferência | `docker compose up -d` e conferir os painéis |

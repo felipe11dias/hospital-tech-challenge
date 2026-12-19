@@ -236,7 +236,6 @@ Cada um tem uma sprint para ser resolvido; nenhum bloqueia a Sprint 1.
 | Mongock com o Spring Data da geração 4 | [DAS das notificações 7](DAS/DAS-notificacoes.md#7-riscos-e-pontos-de-atenção) | Sprint 3 | Provar com Testcontainers; se falhar, `MongoTemplate` num `ApplicationRunner` e um ADR novo |
 | Notificação presa em `ENVIANDO` se o serviço cair após o envio | idem | Sprint 3 | Escolher entre perder ou duplicar um aviso raro |
 | Retenção de dados pessoais no tópico e nas notificações | [DAS do sistema 8](DAS/DAS-sistema-distribuido.md#8-riscos-e-pontos-de-atenção) | A definir com stakeholders | — |
-| PDFs das aulas em commits antigos da `main`, frente à F6 FR-013 ("em nenhum ponto do histórico") | [auditoria 5.1](auditoria/auditoria-da-concepcao.md#51-e-books-com-dado-pessoal-num-repositório-público) | antes da Sprint 6 | Histórico mantido por decisão do autor; falta conciliar a FR-013 e o SC-006 com essa decisão |
 
 ## Contratos
 
@@ -504,7 +503,7 @@ Objetivo: um professor clona, sobe e valida cada requisito em menos de 15 minuto
 - [ ] Collection Postman: pastas por perfil (REST e GraphQL) e cenários negativos, inclusive 412
 - [ ] README completo (roteiro abaixo)
 - [ ] OWASP ZAP baseline contra o agendamento; relatório no repositório
-- [ ] Conciliar a F6 FR-013 com o histórico mantido ([riscos](#riscos-e-pendências))
+- [ ] Conferir a F6 FR-013: busca de segredos em todo o histórico e de dado pessoal na versão entregue e nos commits desde 2026-12-18
 - [ ] Revisão contra o checklist de entrega; tag `v1.0.0`
 
 Pronto quando: um clone novo em outra máquina roda de ponta a ponta só com o README.

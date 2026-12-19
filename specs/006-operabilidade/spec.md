@@ -13,6 +13,15 @@ collection do Postman, documentação da API REST e README. Um professor clona o
 tudo e valida cada requisito em menos de 15 minutos, e encontra no repositório a arquitetura de
 cada serviço e a prova automatizada de que ela é respeitada."
 
+## Clarifications
+
+### Session 2026-12-18
+
+- Q: Os e-books das aulas que já estão em commits antigos da `main` descumprem a FR-013? → A: O
+  histórico não é reescrito. A proibição de segredos continua valendo para todo o histórico; a de
+  dado pessoal de quem entrega vale para a versão entregue e para os commits a partir de
+  2026-12-18, com os commits antigos como exceção conhecida (FR-013, SC-006).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Avaliador sobe o sistema inteiro em uma máquina limpa (Priority: P1)
@@ -155,8 +164,12 @@ de segurança.
   relatório no repositório e nenhum alerta alto em aberto.
 - **FR-012**: O repositório MUST ser público e o histórico de commits MUST associar cada commit à
   tarefa e à especificação.
-- **FR-013**: Nenhum segredo (senha em texto puro, chave privada, token, dado pessoal de quem
-  entrega) MUST estar versionado, em nenhum ponto do histórico.
+- **FR-013**: Nenhum segredo (senha em texto puro, chave privada, token) MUST estar versionado,
+  em nenhum ponto do histórico. Nenhum dado pessoal de quem entrega (e-mail, documento, material
+  do curso com marca d'água pessoal) MUST estar na versão entregue nem em commit feito a partir de
+  2026-12-18; nome e matrícula, quando a identificação da equipe os exigir, não contam. Os commits
+  anteriores a essa data que trazem e-books das aulas são exceção conhecida, mantida para não
+  reescrever o histórico público (auditoria da concepção, 5.1).
 - **FR-014**: A verificação automatizada do projeto (`mvn verify`) MUST rodar a cada envio de
   código, com resultado visível no repositório.
 - **FR-015**: A arquitetura de cada serviço — limpa no agendamento, camadas no histórico e nas
@@ -180,7 +193,9 @@ Não se aplica: esta funcionalidade não introduz entidades de domínio.
 - **SC-003**: 100% das requisições da collection passam em ambiente recém-subido.
 - **SC-004**: O README cobre os 8 tópicos de FR-008, por conferência item a item.
 - **SC-005**: Zero alertas altos em aberto no relatório de segurança.
-- **SC-006**: Zero segredos encontrados por busca automatizada no histórico do repositório.
+- **SC-006**: Zero segredos encontrados por busca automatizada em todo o histórico do repositório,
+  e zero dados pessoais de quem entrega na versão entregue e nos commits desde 2026-12-18, fora da
+  exceção registrada em FR-013.
 - **SC-007**: Toda decisão citada no README tem o registro numerado correspondente.
 - **SC-008**: Cada serviço tem ao menos uma regra de arquitetura automatizada por camada, e todas
   passam.

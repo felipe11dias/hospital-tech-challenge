@@ -45,5 +45,5 @@
 - As seções "Rastreabilidade com o enunciado" e "Referências" ligam a spec ao enunciado, aos
   ADRs e às aulas; citar uma aula ou uma norma não prescreve implementação.
 - FR-015 a FR-017: arquitetura verificada em build, documentação interativa da API REST e um documento de arquitetura por serviço.
-- FR-013 inclui dado pessoal de quem entrega: vale também para os e-books das aulas, que trazem marca d'água pessoal (auditoria da concepção, 5.1).
+- FR-013 separa segredos (proibidos em todo o histórico) de dado pessoal de quem entrega (proibido na versão entregue e nos commits desde 2026-12-18). Os e-books das aulas, com marca d'água pessoal, ficam fora do Git; os commits antigos que os trazem são a exceção registrada (auditoria da concepção, 5.1). Revalidado em 2026-12-18.
 - FR-004 cobre as mensagens mortas dos dois canais: a fila das notificações e o tópico do histórico.
