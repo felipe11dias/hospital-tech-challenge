@@ -49,7 +49,9 @@ public class SecurityConfig {
         http.securityMatcher(ROTA_DO_TOKEN)
                 .authorizeHttpRequests(rotas -> rotas
                         .requestMatchers(HttpMethod.POST, ROTA_DO_TOKEN).authenticated()
-                        .anyRequest().denyAll())
+                        // Outro método não tem handler: segue até o MVC, que responde 405 com
+                        // Allow: POST. Negar aqui diria "acesso negado" a quem só errou o método.
+                        .anyRequest().permitAll())
                 .authenticationManager(new ProviderManager(provedor))
                 .httpBasic(basic -> basic.realmName(REALM).authenticationEntryPoint(credenciaisInvalidas))
                 .exceptionHandling(erros -> erros
