@@ -418,7 +418,7 @@ conferência.
 Objetivo: ninguém entra sem token, e os três serviços sobem no compose.
 
 - [x] `plan.md` de F1, com serviço e camada de cada classe, pesquisa, modelo, contratos e quickstart ([`specs/001-autenticacao`](../specs/001-autenticacao/plan.md))
-- [ ] `tasks.md` de F1 (`/speckit-tasks`)
+- [x] `tasks.md` de F1: 56 tarefas por história, cada critério com o seu teste ([`tasks.md`](../specs/001-autenticacao/tasks.md))
 - [ ] `Dockerfile` com um alvo por serviço; serviços no compose (portas 8081, 8082, 8083)
 - [ ] Ensaiar `docker compose up` com os bancos, os dois brokers e os três serviços (pendência da Sprint 0)
 - [ ] Teste de contexto de cada serviço com Testcontainers (sobe com banco e brokers)
