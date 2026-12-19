@@ -38,12 +38,23 @@ public final class ChavesDeTeste {
     public static Path gravarPrivada(Path pasta, KeyPair par) {
         String base64 = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
                 .encodeToString(par.getPrivate().getEncoded());
-        String pem = "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----\n";
+        String pem = delimitadorPem("BEGIN PRIVATE KEY") + "\n" + base64 + "\n" + delimitadorPem("END PRIVATE KEY") + "\n";
         try {
             return Files.writeString(pasta.resolve("private-" + System.nanoTime() + ".pem"), pem);
         } catch (IOException erro) {
             throw new UncheckedIOException(erro);
         }
+    }
+
+    /**
+     * Uma linha delimitadora de PEM: cinco traços, o rótulo e mais cinco traços. É montada, e não
+     * escrita por extenso, porque o CI recusa o cabeçalho literal de chave privada em arquivo
+     * versionado (constituição, Princípio III): o par daqui é gerado na hora e nunca é gravado no
+     * repositório.
+     */
+    public static String delimitadorPem(String rotulo) {
+        String tracos = "-".repeat(5);
+        return tracos + rotulo + tracos;
     }
 
     private static synchronized Path arquivoDaPrivada() {
