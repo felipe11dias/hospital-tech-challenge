@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import br.com.fiap.hospital.agendamento.adapter.controller.AuthController;
 import br.com.fiap.hospital.agendamento.adapter.datasource.IUsuarioDataSource;
 import br.com.fiap.hospital.agendamento.adapter.service.ITokenEncoder;
+import br.com.fiap.hospital.agendamento.infrastructure.api.rest.spring.security.ICredencialReader;
 
 /**
  * Ponto único de composição (Martin, Clean Architecture, cap. 26 — o componente Main).
@@ -28,5 +29,11 @@ public class CompositionConfig {
     @Bean
     AuthController authController(IUsuarioDataSource usuarios, ITokenEncoder codificador, Clock relogio) {
         return AuthController.create(usuarios, codificador, relogio);
+    }
+
+    /** A porta da cadeia Basic, ligada ao controller de adaptação (research R1). */
+    @Bean
+    ICredencialReader credencialReader(AuthController auth) {
+        return auth::credencialDe;
     }
 }
