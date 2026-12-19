@@ -31,7 +31,7 @@ public final class ChavesDeTeste {
 
     /** Aponta {@code hospital.jwt.chave-privada} para um arquivo temporário com a privada de {@link #PAR}. */
     public static void registrar(DynamicPropertyRegistry propriedades) {
-        propriedades.add("hospital.jwt.chave-privada", () -> "file:" + arquivoDaPrivada().toAbsolutePath());
+        propriedades.add("hospital.jwt.chave-privada", () -> arquivoDaPrivada().toUri().toString());
     }
 
     /** Grava a privada do par em PKCS#8 PEM, o formato que o serviço lê. */
