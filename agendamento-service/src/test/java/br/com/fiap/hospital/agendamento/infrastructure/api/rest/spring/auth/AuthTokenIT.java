@@ -17,8 +17,10 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -52,6 +54,9 @@ class AuthTokenIT {
 
     @Value("${local.server.port}")
     int porta;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @DynamicPropertySource
     static void propriedades(DynamicPropertyRegistry propriedades) {
@@ -114,6 +119,54 @@ class AuthTokenIT {
         assertThat(inexistente.statusCode()).isEqualTo(senhaErrada.statusCode());
         assertThat(cabecalhos(inexistente)).isEqualTo(cabecalhos(senhaErrada));
         assertThat(inexistente.body()).isEqualTo(senhaErrada.body());
+    }
+
+    @Test
+    void F1_CA5_pacienteRecebeTokenComPacienteId() throws Exception {
+        HttpResponse<String> resposta = pedirToken("paciente.maria", "Senha@Paciente1");
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        Jwt token = VERIFICADOR.decode(JSON.readTree(resposta.body()).get("token").asString());
+        assertThat(token.getSubject()).isEqualTo("paciente.maria");
+        assertThat(token.getClaimAsStringList("roles")).containsExactly("PACIENTE");
+        assertThat(token.getClaimAsString("pacienteId")).isEqualTo("a1000000-0000-4000-8000-000000000001");
+    }
+
+    @Test
+    void F1_CA6_medicoRecebeTokenSemPacienteId() throws Exception {
+        for (String[] profissional : new String[][] {{"dr.house", "Senha@Medico1"}, {"enf.ana", "Senha@Enfermeira1"}}) {
+            HttpResponse<String> resposta = pedirToken(profissional[0], profissional[1]);
+
+            Jwt token = VERIFICADOR.decode(JSON.readTree(resposta.body()).get("token").asString());
+            assertThat(token.hasClaim("pacienteId")).as(profissional[0]).isFalse();
+        }
+    }
+
+    @Test
+    void pacienteSemCadastroDePacienteRecebe500DadosInconsistentes() throws Exception {
+        // PACIENTE vinculado a um médico: o banco aceita (um vínculo só), a regra do domínio não.
+        jdbc.update("""
+                INSERT INTO medico (id, nome, crm, especialidade, created_at, last_updated_at, created_by, last_updated_by)
+                VALUES ('b1000000-0000-4000-8000-000000000099', 'Medico Avulso', 'CRM-SP 999999', 'Clínica médica',
+                        now(), now(), 'teste', 'teste')""");
+        jdbc.update("""
+                INSERT INTO usuario (id, login, senha_hash, medico_id, created_at, last_updated_at, created_by, last_updated_by)
+                SELECT 'd1000000-0000-4000-8000-000000000099', 'paciente.sem.cadastro', senha_hash,
+                       'b1000000-0000-4000-8000-000000000099', now(), now(), 'teste', 'teste'
+                  FROM usuario WHERE login = 'dr.house'""");
+        jdbc.update("""
+                INSERT INTO usuario_perfil (usuario_id, perfil_id)
+                SELECT 'd1000000-0000-4000-8000-000000000099', id FROM perfil WHERE nome = 'ROLE_PACIENTE'""");
+
+        HttpResponse<String> resposta = pedirToken("paciente.sem.cadastro", "Senha@Medico1");
+
+        assertThat(resposta.statusCode()).isEqualTo(500);
+        assertThat(resposta.headers().firstValue("Content-Type")).hasValueSatisfying(
+                tipo -> assertThat(tipo).startsWith("application/problem+json"));
+        JsonNode corpo = JSON.readTree(resposta.body());
+        assertThat(corpo.get("type").asString()).isEqualTo("https://hospital.example/problemas/dados-inconsistentes");
+        assertThat(corpo.has("token")).isFalse();
+        assertThat(resposta.body()).doesNotContain("d1000000-0000-4000-8000-000000000099").doesNotContain("Exception");
     }
 
     @Test
