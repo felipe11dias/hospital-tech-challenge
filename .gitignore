@@ -67,3 +67,6 @@ logs/
 ### Python (ferramental de docs/db/tools) ###
 __pycache__/
 *.pyc
+
+# Relatorio do Newman: tem tokens do ambiente local (postman/ferramentas/executar.sh)
+postman/resultados/
