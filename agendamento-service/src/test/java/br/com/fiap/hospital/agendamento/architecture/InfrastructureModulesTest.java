@@ -106,6 +106,13 @@ class InfrastructureModulesTest {
                     .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule user_details_service_so_na_seguranca_da_api =
+            classes().that().implement("org.springframework.security.core.userdetails.UserDetailsService")
+                    .should().resideInAPackage("..infrastructure.api.rest.spring.security..")
+                    .because("a senha só é conferida na cadeia Basic, pela porta ICredencialReader (research R1, R17)")
+                    .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule rest_controllers_terminam_em_RestController =
             classes().that().areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
                     .should().haveSimpleNameEndingWith("RestController")
