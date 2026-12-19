@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import br.com.fiap.hospital.agendamento.domain.exception.DadosInconsistentesException;
+
 /**
  * Quem acessa o sistema: login, hash da senha, um único perfil e o vínculo com exatamente um
  * cadastro de pessoa (F1 FR-001, FR-013; ADR-013). O nome exibido vem do cadastro, não daqui.
@@ -87,6 +89,24 @@ public final class Usuario {
 
     public Optional<UUID> enfermeiroId() {
         return Optional.ofNullable(enfermeiroId);
+    }
+
+    /**
+     * O cadastro de paciente a que o token do usuário se refere (F1 FR-005; research R5): o
+     * {@code pacienteId} para o perfil PACIENTE, vazio para os demais.
+     *
+     * @throws DadosInconsistentesException se o usuário for PACIENTE e não estiver vinculado a um
+     *         cadastro de paciente, o que o banco não consegue impedir
+     */
+    public Optional<UUID> identificacaoDePaciente() {
+        if (perfil != Perfil.PACIENTE) {
+            return Optional.empty();
+        }
+        if (pacienteId == null) {
+            throw new DadosInconsistentesException(
+                    "O usuário " + id + " tem o perfil PACIENTE e não está vinculado a um cadastro de paciente.");
+        }
+        return Optional.of(pacienteId);
     }
 
     @Override
