@@ -417,17 +417,20 @@ conferência.
 
 Objetivo: ninguém entra sem token, e os três serviços sobem no compose.
 
-- [ ] `plan.md` e `tasks.md` de F1, dizendo serviço e camada de cada classe
+- [x] `plan.md` de F1, com serviço e camada de cada classe, pesquisa, modelo, contratos e quickstart ([`specs/001-autenticacao`](../specs/001-autenticacao/plan.md))
+- [ ] `tasks.md` de F1 (`/speckit-tasks`)
 - [ ] `Dockerfile` com um alvo por serviço; serviços no compose (portas 8081, 8082, 8083)
 - [ ] Ensaiar `docker compose up` com os bancos, os dois brokers e os três serviços (pendência da Sprint 0)
 - [ ] Teste de contexto de cada serviço com Testcontainers (sobe com banco e brokers)
-- [ ] Agendamento — domínio `Usuario`, `Perfil` e pessoas; porta `ICredencialReader`; `CarregarCredencialUseCase` e `EmitirTokenUseCase`
+- [ ] Agendamento — domínio `Usuario` e `Perfil` (as pessoas entram no domínio com a F2; as tabelas e a carga, já na `V1`); porta `ICredencialReader`; `CarregarCredencialUseCase` e `EmitirTokenUseCase`
 - [ ] Agendamento — `V1__identidade_e_cadastros.sql` com perfis, cadastros e usuários de demonstração em BCrypt
 - [ ] Agendamento — `UserDetailsService` na infraestrutura chamando o adapter; duas cadeias de filtros (Basic só no `/auth/token`, JWT no resto)
 - [ ] Agendamento — `JwtTokenEncoder` (Nimbus) atrás de `ITokenEncoder`; chaves RSA geradas com OpenSSL e montadas por volume
 - [ ] Histórico — resource server com a chave pública, sem tabela de usuários (F1 FR-011)
 - [ ] README — gerar o par RSA com OpenSSL em `certs/`: a privada só no agendamento, a pública só no histórico
-- [ ] Testes F1 CA1–CA14 nos dois serviços
+- [ ] Matriz de permissões como código (`Permissoes`), aplicada pelos `*RestController` de F2 e F3
+- [ ] Três regras ArchUnit novas: `@PreAuthorize` só nos `*RestController`, `UserDetailsService` só na segurança da API, histórico sem cadastro de usuários (57 no total)
+- [ ] Testes F1 CA1–CA14 nos dois serviços (CA11–CA13 sobre a regra de autorização; de ponta a ponta nas Sprints 2 e 3)
 
 Pronto quando: todos os critérios de F1 passam, os três serviços sobem no compose e as regras ArchUnit e o CI continuam verdes.
 

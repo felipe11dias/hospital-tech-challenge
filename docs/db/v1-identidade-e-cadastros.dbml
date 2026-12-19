@@ -3,7 +3,7 @@
 // Modelo de dados · VERSAO 1 — IDENTIDADE E CADASTROS
 //
 // Escopo: F1 (specs/001-autenticacao, Sprint 1). Banco: agendamento.
-// Migracao correspondente: V2__identidade_e_cadastros.sql
+// Migracao correspondente: V1__identidade_e_cadastros.sql
 //
 // Abrir em https://dbdiagram.io/d  →  Import  →  From DBML  →  colar este arquivo.
 // Gerado em imagem por: python docs/db/tools/dbml_para_svg.py
