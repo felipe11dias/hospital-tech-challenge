@@ -85,7 +85,7 @@ br.com.fiap.hospital.agendamento
     ├── messaging/rabbitmq RabbitConfig, AnuncioPublisherRabbit, varredura do canal RABBITMQ
     ├── messaging/kafka   KafkaConfig, AnuncioPublisherKafka (chave consultaId), varredura do canal KAFKA
     ├── token/jwt         JwtTokenEncoder (Nimbus, RS256)
-    └── crypto            BCryptPasswordEncoder
+    └── crypto            PasswordEncoderConfig (BCrypt de custo 10, usado pela cadeia Basic)
 ```
 
 ### Fluxo: agendar
@@ -150,7 +150,7 @@ POST /api/v1/auth/token  (HTTP Basic)
 
 ## 6. Como o build verifica
 
-As regras abaixo já rodam em `mvn verify` (28 no total), em
+As regras abaixo já rodam em `mvn verify` (30 no total: 15 em cada classe), em
 `agendamento-service/src/test/java/br/com/fiap/hospital/agendamento/architecture`. Usam
 `allowEmptyShould(true)` para valer desde o pacote vazio, como na referência da Fase 2.
 
@@ -158,7 +158,10 @@ As regras abaixo já rodam em `mvn verify` (28 no total), em
   `application` só de `domain`; `adapter` nunca de `infrastructure`; Spring, JPA, AMQP, Security e
   Nimbus só em `infrastructure`.
 - `InfrastructureModulesTest` — sem ciclos entre pacotes; cada biblioteca só no seu módulo;
-  sufixos `UseCase`, `Gateway`, `JpaEntity`, `RestController`; nenhum `@Component` em `adapter`.
+  sufixos `UseCase`, `Gateway`, `JpaEntity`, `RestController`; nenhum `@Component` em `adapter`;
+  `@PreAuthorize` só em `*RestController` e `UserDetailsService` só na segurança da API (F1).
+- A matriz de permissões já é provada como regra, antes dos endpoints: `PermissoesTest` chama um
+  alvo anotado com as constantes de `Permissoes` com cada perfil (F1 CA11 a CA13).
 - Testes de unidade de entidades e casos de uso com JUnit, Mockito e AssertJ, sem contexto Spring.
 - MockMvc com `jwt()` para a matriz de permissões e os códigos HTTP; Testcontainers PostgreSQL, Kafka e
   RabbitMQ para persistência e caixa de saída.

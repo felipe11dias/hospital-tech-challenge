@@ -1,8 +1,9 @@
 # Roadmap SDD — Tech Challenge Fase 3 (Sistema Hospitalar)
 
-**Versão 2.1 · revisada em 2026-12-18**, depois da aceitação dos [DAS 1.0](DAS/DAS-sistema-distribuido.md)
-e dos [ADR-001 a ADR-015](#decisões) · alinhado à [constituição 2.0.0](../.specify/memory/constitution.md);
-a conferência da concepção está na [auditoria](auditoria/auditoria-da-concepcao.md).
+**Versão 2.2 · revisada em 2026-12-19**, ao fim da Sprint 1 ([relatório](sprints/sprint-1-relatorio.md)),
+sobre os [DAS](DAS/DAS-sistema-distribuido.md) e os [ADR-001 a ADR-015](#decisões) · alinhado à
+[constituição 2.0.0](../.specify/memory/constitution.md); a conferência da concepção está na
+[auditoria](auditoria/auditoria-da-concepcao.md).
 
 Em caso de divergência, valem os ADRs e os DAS: este roadmap os resume e diz em que sprint cada
 decisão vira código. Os riscos que ainda pedem decisão estão em [Riscos e pendências](#riscos-e-pendências).
@@ -131,8 +132,8 @@ canais são os brokers. A visão completa do sistema está no [DAS](DAS/DAS-sist
 ```text
 hospital-tech-challenge/
 ├── pom.xml                       # pai multi-módulo com os três serviços
-├── Dockerfile                    # a criar na Sprint 1: um target por serviço
-├── docker-compose.yml            # infraestrutura agora; serviços a partir da Sprint 1
+├── Dockerfile                    # um alvo por serviço (agendamento, historico, notificacao)
+├── docker-compose.yml            # infraestrutura e os três serviços, no perfil local
 ├── agendamento-service/          # br.com.fiap.hospital.agendamento (pacotes e ArchUnit desde a Sprint 0)
 │   └── domain/ application/ adapter/ infrastructure/
 ├── historico-service/            # br.com.fiap.hospital.historico
@@ -198,12 +199,12 @@ Seis funcionalidades em [`specs/`](../specs/constitution.md), com a matriz de pe
 | Código | Requisito | Como verificar |
 | --- | --- | --- |
 | RNF1 | Senhas só em BCrypt; chave privada fora do repositório | Teste de hash e a verificação de segredos do CI (arquivo de chave ou cabeçalho PEM rastreado reprova o build) |
-| RNF2 | Tudo sobe com `docker compose up --build` em máquina limpa | Primeiro ensaio na Sprint 1; ensaio final em máquina limpa na Sprint 6 |
+| RNF2 | Tudo sobe com `docker compose up --build` em máquina limpa | Primeiro ensaio feito na Sprint 1 ([relatório](sprints/sprint-1-relatorio.md#3-ensaio-do-quickstart)); ensaio final em máquina limpa na Sprint 6 |
 | RNF3 | Mensagens, filas e tópico duráveis; nada se perde se um broker reiniciar | Reiniciar cada broker com mensagens pendentes |
 | RNF4 | `/actuator/health` e `/actuator/prometheus` em cada serviço | Collection |
 | RNF5 | Erros REST em `ProblemDetail`; erros GraphQL com `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`; nunca stack trace | Testes de integração |
 | RNF6 | Nenhum alerta alto no OWASP ZAP baseline | Relatório no repositório |
-| RNF7 | A arquitetura de cada serviço é verificada no build | 54 regras ArchUnit em `mvn verify` (28 + 14 + 12) |
+| RNF7 | A arquitetura de cada serviço é verificada no build | 57 regras ArchUnit em `mvn verify` (30 + 15 + 12) |
 | RNF8 | O banco do histórico é reconstruível pelo tópico compactado | Apagar o banco, voltar o offset e comparar |
 
 ### Parâmetros técnicos
@@ -225,11 +226,11 @@ volume continuam a definir com stakeholders.
 ### Riscos e pendências
 
 Reunidos dos DAS (seções de riscos e pendências) e da [auditoria](auditoria/auditoria-da-concepcao.md#6-pendências).
-Cada um tem uma sprint para ser resolvido; nenhum bloqueia a Sprint 1.
+Cada um tem uma sprint para ser resolvido. A subida real do compose, pendente desde a Sprint 0,
+foi resolvida na Sprint 1 ([relatório](sprints/sprint-1-relatorio.md#3-ensaio-do-quickstart)).
 
 | Item | Origem | Resolver em | Como |
 | --- | --- | --- | --- |
-| Subida real do compose não ensaiada | [DAS do sistema 7.4](DAS/DAS-sistema-distribuido.md#74-pendências) | Sprint 1 | `docker compose up` com os brokers e os três serviços |
 | REST no agendamento e uso dos dois brokers frente ao enunciado | [ADR-005](adr/ADR-005-rest-no-agendamento-graphql-no-historico.md), [ADR-006](adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md) | antes da Sprint 2 | Confirmar com o professor (lives ou Discord) |
 | Varredura concorrente da caixa de saída com mais de uma instância | [DAS do agendamento 7](DAS/DAS-agendamento.md#7-riscos-e-pontos-de-atenção) | Sprint 2 | Decidir se reserva as linhas com `FOR UPDATE SKIP LOCKED` |
 | Anúncio grande por causa das observações clínicas | idem | Sprint 2 | Limite de tamanho na validação do atendimento |
@@ -419,20 +420,21 @@ Objetivo: ninguém entra sem token, e os três serviços sobem no compose.
 
 - [x] `plan.md` de F1, com serviço e camada de cada classe, pesquisa, modelo, contratos e quickstart ([`specs/001-autenticacao`](../specs/001-autenticacao/plan.md))
 - [x] `tasks.md` de F1: 56 tarefas por história, cada critério com o seu teste ([`tasks.md`](../specs/001-autenticacao/tasks.md))
-- [ ] `Dockerfile` com um alvo por serviço; serviços no compose (portas 8081, 8082, 8083)
-- [ ] Ensaiar `docker compose up` com os bancos, os dois brokers e os três serviços (pendência da Sprint 0)
-- [ ] Teste de contexto de cada serviço com Testcontainers (sobe com banco e brokers)
-- [ ] Agendamento — domínio `Usuario` e `Perfil` (as pessoas entram no domínio com a F2; as tabelas e a carga, já na `V1`); porta `ICredencialReader`; `CarregarCredencialUseCase` e `EmitirTokenUseCase`
-- [ ] Agendamento — `V1__identidade_e_cadastros.sql` com perfis, cadastros e usuários de demonstração em BCrypt
-- [ ] Agendamento — `UserDetailsService` na infraestrutura chamando o adapter; duas cadeias de filtros (Basic só no `/auth/token`, JWT no resto)
-- [ ] Agendamento — `JwtTokenEncoder` (Nimbus) atrás de `ITokenEncoder`; chaves RSA geradas com OpenSSL e montadas por volume
-- [ ] Histórico — resource server com a chave pública, sem tabela de usuários (F1 FR-011)
-- [ ] README — gerar o par RSA com OpenSSL em `certs/`: a privada só no agendamento, a pública só no histórico
-- [ ] Matriz de permissões como código (`Permissoes`), aplicada pelos `*RestController` de F2 e F3
-- [ ] Três regras ArchUnit novas: `@PreAuthorize` só nos `*RestController`, `UserDetailsService` só na segurança da API, histórico sem cadastro de usuários (57 no total)
-- [ ] Testes F1 CA1–CA14 nos dois serviços (CA11–CA13 sobre a regra de autorização; de ponta a ponta nas Sprints 2 e 3)
+- [x] `Dockerfile` com um alvo por serviço; serviços no compose (portas 8081, 8082, 8083)
+- [x] Ensaiar `docker compose up` com os bancos, os dois brokers e os três serviços (pendência da Sprint 0; [relatório](sprints/sprint-1-relatorio.md#3-ensaio-do-quickstart))
+- [x] Teste de contexto de cada serviço com Testcontainers (sobe com o banco; os brokers entram nos testes das Sprints 2 a 4, com os produtores e consumidores)
+- [x] Agendamento — domínio `Usuario` e `Perfil` (as pessoas entram no domínio com a F2; as tabelas e a carga, já na `V1`); porta `ICredencialReader`; `CarregarCredencialUseCase` e `EmitirTokenUseCase`
+- [x] Agendamento — `V1__identidade_e_cadastros.sql` com perfis, cadastros e usuários de demonstração em BCrypt
+- [x] Agendamento — `UserDetailsService` na infraestrutura chamando o adapter; duas cadeias de filtros (Basic só no `/auth/token`, JWT no resto)
+- [x] Agendamento — `JwtTokenEncoder` (Nimbus) atrás de `ITokenEncoder`; chaves RSA geradas com OpenSSL e montadas por volume
+- [x] Histórico — resource server com a chave pública, sem tabela de usuários (F1 FR-011)
+- [x] README — gerar o par RSA com OpenSSL em `certs/`: a privada só no agendamento, a pública só no histórico
+- [x] Matriz de permissões como código (`Permissoes`), aplicada pelos `*RestController` de F2 e F3 quando eles existirem
+- [x] Três regras ArchUnit novas: `@PreAuthorize` só nos `*RestController`, `UserDetailsService` só na segurança da API, histórico sem cadastro de usuários (57 no total)
+- [x] Testes F1 CA1–CA14 nos dois serviços (CA11–CA13 sobre a regra de autorização; de ponta a ponta nas Sprints 2 e 3)
 
 Pronto quando: todos os critérios de F1 passam, os três serviços sobem no compose e as regras ArchUnit e o CI continuam verdes.
+Fechamento: [relatório da Sprint 1](sprints/sprint-1-relatorio.md).
 
 ### Sprint 2 — Agendamento REST (F2, F3)
 

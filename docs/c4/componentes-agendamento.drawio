@@ -103,7 +103,7 @@
         <mxCell id="e10" value="publica" style="endArrow=block;html=0;fontSize=10;fontColor=#666666;strokeColor=#666666;rounded=0;edgeStyle=orthogonalEdgeStyle;align=center;verticalAlign=middle;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="pubRabbit" target="rabbit">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="nota" value="Setas tracejadas: implementação de uma porta declarada numa camada interna. A regra de dependência (só para dentro) é verificada pelo ArchUnit no build (ADR-002). Situação: planejado (Sprints 1 a 3)." style="text;html=0;align=left;verticalAlign=top;fontSize=10;fontColor=#555555;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="nota" value="Setas tracejadas: implementação de uma porta declarada numa camada interna. A regra de dependência (só para dentro) é verificada pelo ArchUnit no build (ADR-002). Situação: existe: identidade e token (Sprint 1) · planejado: consultas e anúncios (Sprints 2 e 3)." style="text;html=0;align=left;verticalAlign=top;fontSize=10;fontColor=#555555;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="40" y="220" width="210" height="160" as="geometry" />
         </mxCell>
       </root>

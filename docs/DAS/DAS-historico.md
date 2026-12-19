@@ -8,10 +8,10 @@ consultado por GraphQL sem nunca chamar o agendamento.
 | Campo | Valor |
 |---|---|
 | **Autor** | Felipe Dias Mac Dowell |
-| **Versão** | 1.0 — aprovado para a Sprint 1, 18/12/2026 |
+| **Versão** | 1.1 — situação ao fim da Sprint 1, 19/12/2026 |
 | **Sistema** | `historico-service`, um dos três serviços do [sistema hospitalar](DAS-sistema-distribuido.md): o "serviço opcional" do enunciado |
 | **Escopo** | O consumo dos anúncios pelo Kafka, a atualização da cópia de leitura, a reconstrução a partir do tópico, a API GraphQL de leitura, a verificação do token e o banco do serviço. A produção dos anúncios está no [DAS do agendamento](DAS-agendamento.md). |
-| **Situação** | Em construção — módulo, pacotes e regras ArchUnit existem (Sprint 0); verificação do token na Sprint 1, consumo e GraphQL na Sprint 4. |
+| **Situação** | Em construção — a verificação do token existe (Sprint 1, F1); consumo e GraphQL na Sprint 4. |
 
 **Legenda da situação.** O documento usa só dois status, nas tabelas e nos diagramas:
 
@@ -30,7 +30,7 @@ Quando algo já existe mas vai ganhar uma parte nova, a situação mostra os doi
 | Entrada | Kafka, grupo `historico-service`, offset confirmado depois do commit; 3 tentativas (1, 2 e 4 s) e depois `.DLT` ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md)). |
 | Escrita | Upsert por consulta com descarte por versão; reconstrução voltando o offset ao início (F5 FR-017). |
 | Leitura | `historicoPaciente` e `minhasConsultas`, `@BatchMapping` contra N+1; o paciente só vê as próprias consultas, pelo token. |
-| Prova em build | 14 regras ArchUnit (`ArchitectureTest`). |
+| Prova em build | 15 regras ArchUnit (`ArchitectureTest`), entre elas `historico_nao_conhece_usuarios`; testes `F1_CA7` a `F1_CA10`. |
 | Em aberto | Atraso aceitável entre agendamento e histórico: a definir com stakeholders. |
 
 ## Sumário
@@ -153,7 +153,7 @@ _Figura 2 — Três camadas, duas entradas na de apresentação. Cada camada só
 |---|---|---|---|
 | `HistoricoGraphQlController` | apresentação | `historicoPaciente`, `minhasConsultas` e o `@BatchMapping` do médico; valida, autoriza e delega. | 🔵 planejado |
 | `ConsultaAnuncioListener` | apresentação | `@KafkaListener` do grupo `historico-service`; desserializa e delega. | 🔵 planejado |
-| `SecurityConfig`, `AcessoPaciente` | apresentação | Resource Server só com a chave pública; regra do paciente. | 🔵 planejado |
+| `SecurityConfig`, `AcessoPaciente` | apresentação | Resource Server só com a chave pública; regra do paciente. | 🟢 existe: `SecurityConfig` · 🔵 planejado: `AcessoPaciente` |
 | `GraphQlExceptionResolver` | apresentação | `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`, sem rastro de pilha. | 🔵 planejado |
 | `HistoricoService` | serviço | Período, ordem, paginação, acesso do paciente. | 🔵 planejado |
 | `AtualizacaoHistoricoService` | serviço | Upsert por consulta, descarte por versão, numa transação. | 🔵 planejado |
@@ -336,17 +336,19 @@ PostgreSQL 16, banco `historico`, porta 5435 em local, migração única
 | Modelo de dados das três tabelas | `docs/db/v4-modelo-final.dbml` | 🟢 existe |
 | Módulo com as dependências (web, GraphQL, JPA, Flyway, Security, Kafka, Actuator) | `historico-service/pom.xml` | 🟢 existe |
 | Pacotes das camadas com `package-info` e classe de aplicação | `historico-service/src/main/java` | 🟢 existe · 🔵 planejado: classes de cada sprint |
-| 14 regras ArchUnit | `ArchitectureTest` | 🟢 existe |
+| Verificação do token (F1): Resource Server com a chave pública, validação de `exp` e `iss`, 401 e 403 em `ProblemDetail`; não sobe sem a chave | `historico-service/src/main/java/.../security` | 🟢 existe |
+| Testes `F1_CA7` a `F1_CA10` e de contexto com Testcontainers | `historico-service/src/test/java` | 🟢 existe |
+| 15 regras ArchUnit | `ArchitectureTest` | 🟢 existe |
+| Imagem do serviço e bloco no compose, com a chave pública montada só aqui | `Dockerfile` (alvo `historico`), `docker-compose.yml` | 🟢 existe |
 | Banco `db-historico`, Kafka e Kafka UI | `docker-compose.yml` | 🟢 existe · 🔵 planejado: schema, tópico e DLT |
 
 ### 6.2 Planejado
 
-1. **Sprint 1:** Resource Server com a chave pública, `Dockerfile`, bloco no compose.
-2. **Sprint 4:** `V1`, entidades e repositórios; tópico e DLT como `NewTopic`; `ConsultaAnuncioListener`
+1. **Sprint 4:** `V1`, entidades e repositórios; tópico e DLT como `NewTopic`; `ConsultaAnuncioListener`
    e `AtualizacaoHistoricoService`; `HistoricoGraphQlController` com `@BatchMapping`;
    `GraphQlExceptionResolver`; testes com `HttpGraphQlTester` e Testcontainers PostgreSQL e Kafka;
    teste de reconstrução.
-3. **Sprint 5:** métrica de *consumer lag*, saúde do Kafka e procedimento de reprocessamento da DLT.
+2. **Sprint 5:** métrica de *consumer lag*, saúde do Kafka e procedimento de reprocessamento da DLT.
 
 ### 6.3 Parâmetros fixados
 
@@ -407,3 +409,4 @@ PostgreSQL 16, banco `historico`, porta 5435 em local, migração única
 | 16/12/2026 | 0.1 | Criação do documento: camadas, GraphQL de leitura, consumo pelo Kafka com descarte por versão e reconstrução a partir do tópico compactado. | Felipe Dias Mac Dowell |
 | 16/12/2026 | 0.2 | Referências às aulas da Pós-Tech e aos projetos guardados em `docs/referencias`. | Felipe Dias Mac Dowell |
 | 18/12/2026 | 1.0 | Versão final para a Sprint 1: resumo para o arquiteto, parâmetros fixados e situação com os esqueletos e as regras ArchUnit da Sprint 0. | Felipe Dias Mac Dowell |
+| 19/12/2026 | 1.1 | Situação ao fim da Sprint 1: verificação do token com a chave pública existe; 15 regras ArchUnit. | Felipe Dias Mac Dowell |

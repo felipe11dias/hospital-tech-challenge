@@ -113,9 +113,10 @@ listener reler o tópico compactado, que guarda o último anúncio de cada consu
 
 ## 6. Como o build verifica
 
-`ArchitectureTest` (14 regras, já em `mvn verify`), no molde das cinco regras da referência, mais
-ciclos entre pacotes, nomes por papel e o confinamento de GraphQL, Kafka, JPA e Spring Security
-ao pacote que os usa:
+`ArchitectureTest` (15 regras, já em `mvn verify`), no molde das cinco regras da referência, mais
+ciclos entre pacotes, nomes por papel, o confinamento de GraphQL, Kafka, JPA e Spring Security
+ao pacote que os usa, e `historico_nao_conhece_usuarios`, que proíbe as classes de usuário e de
+senha do Spring Security (F1 FR-011):
 
 1. `layeredArchitecture()`: Controller e Messaging → Service → Repository.
 2. `controller` e `messaging` não dependem de `repository` nem de `entity`.

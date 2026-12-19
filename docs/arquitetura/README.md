@@ -33,5 +33,6 @@ As mesmas seis seções da documentação da referência, para que a comparaçã
   e são citadas por fase, disciplina, aula e página. Os projetos de referência estão em
   [`docs/referencias/projetos`](../referencias/README.md#projetos-de-referência).
 - Os pacotes descritos aqui já existem nos três módulos, com um `package-info` cada, e as regras da
-  seção 6 de cada documento já rodam em `mvn verify`. As classes chegam a partir da Sprint 1; quando
+  seção 6 de cada documento já rodam em `mvn verify`. As classes chegam sprint a sprint (as da F1
+  existem desde a Sprint 1); quando
   ele divergir deste texto, o documento muda no mesmo commit (definição de pronto da constituição).

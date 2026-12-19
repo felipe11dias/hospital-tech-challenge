@@ -76,8 +76,14 @@ infraestrutura e o teste exigiria o contexto.
 
 **Decisão.** A entidade `Usuario` expõe `identificacaoDePaciente()`, que devolve o
 `pacienteId` para PACIENTE, vazio para os outros perfis e lança `DadosInconsistentesException`
-(domínio) para PACIENTE sem vínculo. O `ProblemDetailAdvice` traduz em **500**, tipo
+(domínio) para PACIENTE sem vínculo. Antes de emitir, `Usuario.conferirCadastroDoPerfil()` estende a
+mesma regra aos três perfis (FR-013: o cadastro vinculado é do tipo do perfil), e o
+`EmitirTokenUseCase` a chama. O `ProblemDetailAdvice` traduz em **500**, tipo
 `/problemas/dados-inconsistentes`, sem detalhe interno.
+
+*Ajuste da implementação (T055):* a primeira versão conferia só o PACIENTE sem paciente; a
+análise de consistência mostrou que um MEDICO vinculado a um paciente receberia token, contra a
+FR-013, e a conferência passou a valer para os três perfis.
 
 **Motivo.** É invariante do usuário, então mora na entidade. É defeito de dado do servidor, não
 do pedido: 4xx diria ao cliente que ele pode corrigir algo. O banco não consegue garantir essa

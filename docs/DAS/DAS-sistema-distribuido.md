@@ -8,10 +8,10 @@ como um sistema só.
 | Campo | Valor |
 |---|---|
 | **Autor** | Felipe Dias Mac Dowell |
-| **Versão** | 1.0 — aprovado para a Sprint 1, 18/12/2026 |
+| **Versão** | 1.1 — situação ao fim da Sprint 1, 19/12/2026 |
 | **Sistema** | `hospital-tech-challenge`: backend hospitalar do Tech Challenge da Fase 3 da Pós-Tech FIAP |
 | **Escopo** | O sistema inteiro: os três serviços, os dois canais de mensagens, os três bancos, a autenticação entre eles e o ambiente local. A arquitetura interna de cada serviço tem DAS próprio: [agendamento](DAS-agendamento.md), [histórico](DAS-historico.md) e [notificações](DAS-notificacoes.md). |
-| **Situação** | Em construção — a Sprint 0 entregou documentação, modelo de dados, infraestrutura local e os esqueletos dos três serviços com as regras ArchUnit; as funcionalidades começam na Sprint 1. |
+| **Situação** | Em construção — a Sprint 0 entregou documentação, modelo de dados, infraestrutura local e os esqueletos dos três serviços; a Sprint 1 entregou a autenticação (F1) e os três serviços no compose. |
 
 **Legenda da situação.** O documento usa só dois status, nas tabelas e nos diagramas:
 
@@ -31,7 +31,7 @@ ainda não foi criado → 🟢 existe · 🔵 planejado: tópico.
 | Integração | Fato e anúncio na mesma transação (caixa de saída), uma entrega por canal: Kafka para o histórico (ordem por consulta, tópico compactado), RabbitMQ para as notificações (ack, retry, DLQ) ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md), [ADR-009](../adr/ADR-009-caixa-de-saida-e-publicacao-apos-o-commit.md)). |
 | Consistência | Eventual entre serviços; consumidores idempotentes por `eventId` e `versao`; o histórico se reconstrói relendo o tópico. |
 | Segurança | JWT RS256 emitido pelo agendamento e verificado com a chave pública pelo histórico; perfil autorizado na borda ([ADR-007](../adr/ADR-007-jwt-rs256-emitido-pelo-agendamento.md)). |
-| Prova em build | 54 regras ArchUnit (agendamento 28, histórico 14, notificações 12) e um teste `F<n>_CA<m>` por critério de aceite. |
+| Prova em build | 57 regras ArchUnit (agendamento 30, histórico 15, notificações 12) e um teste `F<n>_CA<m>` por critério de aceite. |
 | Em aberto | SLA, RTO, RPO e volume: a definir com stakeholders. Riscos na [seção 8](#8-riscos-e-pontos-de-atenção). |
 
 ## Sumário
@@ -175,9 +175,9 @@ canais entre os serviços.
 
 | Componente | Papel | Situação |
 |---|---|---|
-| `agendamento-service` | Fonte da verdade das consultas. Emite o JWT, aplica as regras de agenda e grava cada anúncio na mesma transação do fato ([DAS](DAS-agendamento.md)). | 🔵 planejado |
-| `historico-service` | Modelo de leitura alimentado pelo Kafka, consultado por GraphQL. Reconstruível a partir do tópico ([DAS](DAS-historico.md)). | 🔵 planejado |
-| `notificacao-service` | Consumidor do RabbitMQ que transforma cada anúncio em avisos e envia os e-mails, com retry e circuit breaker ([DAS](DAS-notificacoes.md)). | 🔵 planejado |
+| `agendamento-service` | Fonte da verdade das consultas. Emite o JWT, aplica as regras de agenda e grava cada anúncio na mesma transação do fato ([DAS](DAS-agendamento.md)). | 🟢 existe: identidade e emissão do JWT · 🔵 planejado: consultas e anúncios |
+| `historico-service` | Modelo de leitura alimentado pelo Kafka, consultado por GraphQL. Reconstruível a partir do tópico ([DAS](DAS-historico.md)). | 🟢 existe: verificação do JWT · 🔵 planejado: consumo e GraphQL |
+| `notificacao-service` | Consumidor do RabbitMQ que transforma cada anúncio em avisos e envia os e-mails, com retry e circuit breaker ([DAS](DAS-notificacoes.md)). | 🟢 existe: serviço de pé com o MongoDB · 🔵 planejado: consumo e envio |
 | Kafka (KRaft, um nó) | Canal do histórico: ordem por consulta, retenção por compactação, releitura a partir do offset. | 🟢 existe · 🔵 planejado: tópico e DLT |
 | Kafka UI | Interface web para ver o tópico, o DLT e o atraso do grupo de consumo (porta 8090). | 🟢 existe |
 | RabbitMQ 4 | Canal das notificações: fila durável, confirmação por mensagem, DLQ. Painel na porta 15672. | 🟢 existe · 🔵 planejado: exchange, fila e DLQ |
@@ -385,7 +385,7 @@ imagens de cada versão, está em [`docs/db/`](../db/README.md).
 
 | Banco | Serviço | Tecnologia | Conteúdo | Migrações | Situação |
 |---|---|---|---|---|---|
-| `db-agendamento` | agendamento | PostgreSQL 16, porta 5433 | `perfil`, `usuario`, `usuario_perfil`, `paciente`, `medico`, `enfermeiro`, `consulta`, `atendimento`, `evento_publicado`, `evento_entrega` | Flyway `V1` a `V3` | 🟢 existe: contêiner · 🔵 planejado: schema |
+| `db-agendamento` | agendamento | PostgreSQL 16, porta 5433 | `perfil`, `usuario`, `usuario_perfil`, `paciente`, `medico`, `enfermeiro`, `consulta`, `atendimento`, `evento_publicado`, `evento_entrega` | Flyway `V1` a `V3` | 🟢 existe: contêiner e `V1` (identidade e cadastros) · 🔵 planejado: `V2` e `V3` |
 | `db-historico` | histórico | PostgreSQL 16, porta 5435 | `paciente_historico`, `medico_historico`, `consulta_historico` | Flyway `V1` | 🟢 existe: contêiner · 🔵 planejado: schema |
 | `db-notificacao` | notificações | MongoDB 8, porta 27017 | coleções `notificacao` e `evento_processado` | Mongock | 🟢 existe: contêiner · 🔵 planejado: coleções |
 
@@ -407,11 +407,11 @@ _Figura 4 — Os três bancos e o que cada um guarda. Fonte: [`v4-modelo-final.d
 
 | Item | Como é hoje | Situação |
 |---|---|---|
-| Ambiente local | [`docker-compose.yml`](../../docker-compose.yml): `kafka`, `kafka-ui`, `rabbitmq`, `mailpit`, `db-agendamento`, `db-historico`, `db-notificacao`. Os três serviços entram na Sprint 1, cada um com `Dockerfile`. | 🟢 existe · 🔵 planejado: os serviços |
+| Ambiente local | [`docker-compose.yml`](../../docker-compose.yml): os três serviços, construídos pelos alvos do [`Dockerfile`](../../Dockerfile) no perfil `local`, e `kafka`, `kafka-ui`, `rabbitmq`, `mailpit`, `db-agendamento`, `db-historico`, `db-notificacao`. A chave privada é montada só no agendamento e a pública só no histórico. | 🟢 existe |
 | Build | Maven multi-módulo: o pai fixa versões e agrega `agendamento-service`, `historico-service` e `notificacao-service`. Java 21, Spring Boot 4.2.0 ([ADR-012](../adr/ADR-012-spring-boot-4-2.md)). | 🟢 existe |
 | CI | GitHub Actions a cada push: `./mvnw verify` e verificação de que nenhuma chave foi versionada. | 🟢 existe |
 | Segurança na CI | OWASP ZAP baseline contra o ambiente local ([F6](../../specs/006-operabilidade/spec.md)). | 🔵 planejado |
-| Observabilidade | Actuator e Micrometer Prometheus em cada serviço; Kafka UI, painel do RabbitMQ e Mailpit para inspeção. | 🟢 existe: painéis · 🔵 planejado: Actuator |
+| Observabilidade | Actuator e Micrometer Prometheus em cada serviço; Kafka UI, painel do RabbitMQ e Mailpit para inspeção. | 🟢 existe: painéis e Actuator (aberto só no perfil `local`) · 🔵 planejado: métricas e saúde dos brokers (Sprint 5) |
 | Implantação fora da máquina local | Não faz parte da entrega. | Fora do escopo |
 
 Portas do ambiente local:
@@ -436,25 +436,24 @@ Portas do ambiente local:
 | Referências: aulas, projetos de referência e normas | [`docs/referencias/`](../referencias/README.md) | 🟢 existe |
 | Modelo de dados em quatro versões, com imagens | [`docs/db/`](../db/README.md) | 🟢 existe |
 | Arquitetura de cada serviço, DAS e C4 dos níveis 1 a 3 | [`docs/arquitetura/`](../arquitetura/README.md), `docs/DAS/`, [`docs/c4/`](../c4/) | 🟢 existe |
-| Três módulos Maven com as dependências da stack e os pacotes documentados | `agendamento-service/`, `historico-service/`, `notificacao-service/` | 🟢 existe · 🔵 planejado: funcionalidades |
-| Regras ArchUnit de cada serviço (54 no total), verdes em `mvn verify` | `src/test/java/.../architecture` | 🟢 existe |
-| Infraestrutura local: bancos, Kafka, Kafka UI, RabbitMQ, Mailpit | `docker-compose.yml` | 🟢 existe — validado por `docker compose config`; a subida completa ainda não foi ensaiada |
+| Três módulos Maven com as dependências da stack e os pacotes documentados | `agendamento-service/`, `historico-service/`, `notificacao-service/` | 🟢 existe · 🔵 planejado: funcionalidades de F2 a F6 |
+| Autenticação e perfis (F1): emissão do JWT no agendamento, verificação no histórico, testes `F1_CA1` a `F1_CA14` | [`specs/001-autenticacao`](../../specs/001-autenticacao/spec.md), [relatório da Sprint 1](../sprints/sprint-1-relatorio.md) | 🟢 existe |
+| Regras ArchUnit de cada serviço (57 no total), verdes em `mvn verify` | `src/test/java/.../architecture` | 🟢 existe |
+| Imagem de cada serviço e ambiente local completo: serviços, bancos, Kafka, Kafka UI, RabbitMQ, Mailpit | `Dockerfile`, `docker-compose.yml` | 🟢 existe — subida completa ensaiada na Sprint 1 |
 | Esteira de CI | `.github/workflows/ci.yml` | 🟢 existe |
 
 ### 7.2 Planejado
 
 Pelas sprints do [roadmap](../roadmap.md):
 
-1. **Sprint 1 — autenticação (F1):** `Dockerfile`, serviços no compose, emissão e verificação do
-   JWT, teste de contexto de cada serviço com Testcontainers.
-2. **Sprint 2 — agendamento (F2, F3):** domínio, casos de uso, REST, caixa de saída com os dois
+1. **Sprint 2 — agendamento (F2, F3):** domínio, casos de uso, REST, caixa de saída com os dois
    publicadores e as duas varreduras.
-3. **Sprint 3 — notificações (F4):** topologia RabbitMQ, listener, MongoDB, lembretes, Resilience4j.
-4. **Sprint 4 — histórico (F5):** tópico e DLT, listener Kafka, upsert por versão, GraphQL com
+2. **Sprint 3 — notificações (F4):** topologia RabbitMQ, listener, MongoDB, lembretes, Resilience4j.
+3. **Sprint 4 — histórico (F5):** tópico e DLT, listener Kafka, upsert por versão, GraphQL com
    `@BatchMapping`, teste de reconstrução.
-5. **Sprint 5 — resiliência e observabilidade (F6, parte 1):** métricas, saúde com o broker, logs
+4. **Sprint 5 — resiliência e observabilidade (F6, parte 1):** métricas, saúde com o broker, logs
    correlacionados, expurgo da caixa de saída, procedimentos de reprocessamento.
-6. **Sprint 6 — entrega (F6, parte 2):** collection, OWASP ZAP, README final, ensaio em máquina limpa.
+5. **Sprint 6 — entrega (F6, parte 2):** collection, OWASP ZAP, README final, ensaio em máquina limpa.
 
 ### 7.3 Parâmetros fixados
 
@@ -488,7 +487,7 @@ Canal das notificações (RabbitMQ) e envio:
 
 | Pendência | Por que importa |
 |---|---|
-| Ensaio de `docker compose up` numa máquina limpa com os dois brokers. | O compose foi validado sintaticamente; a subida real ainda não (RNF2). |
+| Ensaio de `docker compose up --build` numa máquina limpa. | A subida real foi ensaiada na Sprint 1, mas numa máquina com imagens e cache do Maven já presentes (RNF2); o ensaio limpo fica para a Sprint 6. |
 | Uso de dois brokers frente ao enunciado ("RabbitMQ ou Kafka"). | Justificado no ADR-006; vale confirmar com a avaliação que os dois são aceitos. |
 
 ---
@@ -558,3 +557,4 @@ do [histórico](../c4/componentes-historico.drawio) e das [notificações](../c4
 | 16/12/2026 | 0.1 | Criação do documento: três serviços, dois canais de mensagens (ADR-006), caixa de saída por canal, C4 dos níveis 1 a 3. | Felipe Dias Mac Dowell |
 | 16/12/2026 | 0.2 | Referências às aulas da Pós-Tech e aos projetos guardados em `docs/referencias`. | Felipe Dias Mac Dowell |
 | 18/12/2026 | 1.0 | Versão final para a Sprint 1: resumo para o arquiteto, parâmetros fixados e situação com os esqueletos e as regras ArchUnit da Sprint 0. | Felipe Dias Mac Dowell |
+| 19/12/2026 | 1.1 | Situação ao fim da Sprint 1: F1 entregue, três serviços no compose com a subida ensaiada, 57 regras ArchUnit. | Felipe Dias Mac Dowell |

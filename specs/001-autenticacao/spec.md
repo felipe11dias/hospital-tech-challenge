@@ -119,7 +119,8 @@ permissão ou recusa por falta de autorização.
   inconsistentes, porque a credencial não teria uso.
 - Chave de assinatura ausente no ambiente: o agendamento não inicia, em vez de emitir credenciais
   não verificáveis. Chave pública ausente: o histórico não inicia.
-- Senha com mais de 72 bytes: é recusada no cadastro de demonstração (limite do hash).
+- Senha com mais de 72 bytes: não vira hash (limite do BCrypt); o codificador a recusa, então
+  nenhuma senha longa chega a existir na carga de demonstração.
 
 ## Requirements *(mandatory)*
 
