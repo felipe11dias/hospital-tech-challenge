@@ -1,8 +1,8 @@
 # Roadmap SDD — Tech Challenge Fase 3 (Sistema Hospitalar)
 
-**Versão 2.2 · revisada em 2026-12-19**, ao fim da Sprint 1 ([relatório](sprints/sprint-1-relatorio.md)),
-sobre os [DAS](DAS/DAS-sistema-distribuido.md) e os [ADR-001 a ADR-015](#decisões) · alinhado à
-[constituição 2.0.0](../.specify/memory/constitution.md); a conferência da concepção está na
+**Versão 2.3 · revisada em 2026-12-19**, ao fim da Sprint 1 ([relatório](sprints/sprint-1-relatorio.md)),
+sobre os [DAS](DAS/DAS-sistema-distribuido.md) e os [ADR-001 a ADR-017](#decisões) · alinhado à
+[constituição 2.1.0](../.specify/memory/constitution.md); a conferência da concepção está na
 [auditoria](auditoria/auditoria-da-concepcao.md).
 
 Em caso de divergência, valem os ADRs e os DAS: este roadmap os resume e diz em que sprint cada
@@ -143,7 +143,7 @@ hospital-tech-challenge/
 ├── specs/00N-*/                  # spec.md, checklists/, plan.md, tasks.md
 ├── docs/
 │   ├── roadmap.md                # este arquivo
-│   ├── adr/                      # ADR-001 a ADR-015
+│   ├── adr/                      # ADR-001 a ADR-017
 │   ├── DAS/                      # documento de arquitetura: sistema e cada serviço
 │   ├── c4/                       # diagramas C4 (draw.io)
 │   ├── arquitetura/              # um documento por serviço
@@ -152,13 +152,14 @@ hospital-tech-challenge/
 │   ├── referencias/              # aulas, projetos de referência e normas
 │   ├── sprints/                  # relatório de cada sprint
 │   └── sdd/                      # prompts do Spec Kit
-└── postman/                      # collection e ambiente (Sprint 6)
+└── postman/                      # collection, ambiente, prints e ferramentas (a cada sprint, ADR-017)
 ```
 
 ## Decisões
 
-Quinze registros em [`docs/adr/`](adr/README.md), todos **aceitos**. Os cinco primeiros fixam a
-forma do sistema; os demais, a mensageria, a segurança, os dados e a stack. Um ADR aceito não é
+Dezessete registros em [`docs/adr/`](adr/README.md), todos **aceitos**. Os cinco primeiros fixam a
+forma do sistema; do 6 ao 15, a mensageria, a segurança, os dados e a stack; o 16 e o 17, o que
+toda sprint entrega além do código. Um ADR aceito não é
 editado: mudar uma decisão exige um ADR novo que substitua o anterior. A última coluna diz em que
 sprint a decisão vira código.
 
@@ -179,6 +180,8 @@ sprint a decisão vira código.
 | [ADR-013](adr/ADR-013-identidade-perfis-e-cadastro-por-tipo-de-pessoa.md) | Identidade: perfis por tabela de papéis, cadastro por tipo de pessoa e autoria por referência | Um perfil por usuário em tabela de papéis, um cadastro por tipo de pessoa, e a autoria das escritas por referência ao usuário, não por texto. | 1 |
 | [ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md) | Notificação tipada, e o atendimento em tabela própria | A notificação tem tipo (confirmação, alteração, cancelamento, lembrete) e o atendimento clínico fica em tabela própria, separado da consulta. | 2 (atendimento) e 3 (notificação) |
 | [ADR-015](adr/ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md) | Um banco independente por serviço, e MongoDB nas notificações | Um banco por serviço, sem credencial compartilhada: PostgreSQL no agendamento e no histórico, MongoDB nas notificações. | 0 (compose), 1, 3 e 4 |
+| [ADR-016](adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md) | Suíte de testes completa e verde ao fim de cada sprint | Nenhuma sprint fecha sem testes de unidade, de arquitetura e de integração para cada situação de cada funcionalidade entregue até ali, verdes local e no CI. | 1 a 6 |
+| [ADR-017](adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md) | Collection e prints do Postman ao fim de cada sprint | A pasta `postman/` tem uma requisição por situação de cada endpoint disponível, com verificações, e um print de cada resposta da execução real. | 1 a 6 |
 
 ## Especificações
 
@@ -390,7 +393,9 @@ campo a campo com as colunas e documentos está em [`db/`](db/README.md).
 
 Os sprints 1 a 3 são o caminho crítico (segurança, agendamento, mensageria) e cobrem os
 requisitos obrigatórios. Cada sprint começa pelo `plan.md` e termina numa definição de pronto
-verificável.
+verificável. Desde a Sprint 1, toda sprint fecha também com a matriz de situações e os testes de
+cada uma ([ADR-016](adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)) e com a
+collection e os prints em dia ([ADR-017](adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md)).
 
 ### Sprint 0 — Concepção (concluída em 2026-12-18)
 
@@ -432,6 +437,7 @@ Objetivo: ninguém entra sem token, e os três serviços sobem no compose.
 - [x] Matriz de permissões como código (`Permissoes`), aplicada pelos `*RestController` de F2 e F3 quando eles existirem
 - [x] Três regras ArchUnit novas: `@PreAuthorize` só nos `*RestController`, `UserDetailsService` só na segurança da API, histórico sem cadastro de usuários (57 no total)
 - [x] Testes F1 CA1–CA14 nos dois serviços (CA11–CA13 sobre a regra de autorização; de ponta a ponta nas Sprints 2 e 3)
+- [x] Validação de ponta a ponta: collection do Postman antecipada (34 requisições), um print por resposta, correção do 405 na rota do token e do 404, testes do perfil `local` e a matriz de situações ([relatório, seção 8](sprints/sprint-1-relatorio.md#8-validação-de-ponta-a-ponta))
 
 Pronto quando: todos os critérios de F1 passam, os três serviços sobem no compose e as regras ArchUnit e o CI continuam verdes.
 Fechamento: [relatório da Sprint 1](sprints/sprint-1-relatorio.md).
@@ -505,7 +511,7 @@ métricas e são recuperadas pelos procedimentos do README.
 
 Objetivo: um professor clona, sobe e valida cada requisito em menos de 15 minutos.
 
-- [ ] Collection Postman: pastas por perfil (REST e GraphQL) e cenários negativos, inclusive 412
+- [ ] Collection Postman: conferência final num Postman recém-instalado. Ela cresce sprint a sprint desde a Sprint 1 (ADR-017), com os 412 e 428 da Sprint 2 e o GraphQL da Sprint 4
 - [ ] README completo (roteiro abaixo)
 - [ ] OWASP ZAP baseline contra o agendamento; relatório no repositório
 - [ ] Conferir a F6 FR-013: busca de segredos em todo o histórico e de dado pessoal na versão entregue e nos commits desde 2026-12-18
@@ -547,12 +553,23 @@ void F3_CA6_enfermeiroNaoRegistraAtendimento() throws Exception {
 
 ### Collection Postman
 
-- Ambiente com `baseAgendamento`, `baseHistorico`, `token`, `consultaId`, `etag`.
+Existe desde a Sprint 1 e cresce a cada sprint
+([ADR-017](adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md); roteiro em
+[`postman/README.md`](../postman/README.md)):
+
+- Ambiente com `baseAgendamento`, `baseNotificacao`, `baseHistorico`, as senhas de demonstração,
+  um token por perfil (`tokenMedico`, `tokenEnfermeiro`, `tokenPaciente`), `consultaId` e, a
+  partir da Sprint 2, `etag`.
 - "0. Autenticação": um `POST /api/v1/auth/token` por perfil, salvando o token.
 - "1. Médico", "2. Enfermeiro", "3. Paciente": REST no agendamento, GraphQL no histórico.
-- "4. Cenários negativos": sem token, token adulterado, paciente lendo histórico alheio, `If-Match`
-  desatualizado (412) e ausente (428).
-- Exportada em `postman/hospital.postman_collection.json` e `postman/local.postman_environment.json`.
+- "4. Cenários negativos": credenciais erradas, sem token, token adulterado, de outra chave e
+  expirado (Sprint 1); paciente lendo histórico alheio (Sprint 4); `If-Match` desatualizado (412)
+  e ausente (428) (Sprint 2).
+- "5. Dados inconsistentes" (com preparo) e "6. Operação" (Actuator e documentação no perfil
+  `local`).
+- Exportada em `postman/hospital.postman_collection.json` e `postman/local.postman_environment.json`;
+  executada por `postman/ferramentas/executar.sh` e fotografada por
+  `postman/ferramentas/gerar-prints.py`, um print por requisição.
 
 ### Roteiro do README
 

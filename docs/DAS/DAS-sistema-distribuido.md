@@ -103,7 +103,7 @@ A interpretação das permissões do enunciado está no
 
 **Fora do escopo**
 
-- Frontend: o cliente é o Postman (collection no repositório, [F6](../../specs/006-operabilidade/spec.md)).
+- Frontend: o cliente é o Postman (collection em [`postman/`](../../postman/README.md), mantida a cada sprint, [F6](../../specs/006-operabilidade/spec.md)).
 - Cadastro de pessoas por API: os usuários de demonstração entram por migração ([F1 FR-010](../../specs/001-autenticacao/spec.md)).
 - Recuperação de senha, SMS e notificação push.
 - Implantação em nuvem ou Kubernetes, alta disponibilidade e brokers com mais de um nó: o alvo é a
@@ -432,7 +432,7 @@ Portas do ambiente local:
 
 | Item | Onde | Situação |
 |---|---|---|
-| Constituição 2.0.0, specs F1 a F6, roadmap e 15 ADRs | `.specify/`, `specs/`, `docs/` | 🟢 existe |
+| Constituição 2.1.0, specs F1 a F6, roadmap e 17 ADRs | `.specify/`, `specs/`, `docs/` | 🟢 existe |
 | Referências: aulas, projetos de referência e normas | [`docs/referencias/`](../referencias/README.md) | 🟢 existe |
 | Modelo de dados em quatro versões, com imagens | [`docs/db/`](../db/README.md) | 🟢 existe |
 | Arquitetura de cada serviço, DAS e C4 dos níveis 1 a 3 | [`docs/arquitetura/`](../arquitetura/README.md), `docs/DAS/`, [`docs/c4/`](../c4/) | 🟢 existe |
@@ -440,6 +440,7 @@ Portas do ambiente local:
 | Autenticação e perfis (F1): emissão do JWT no agendamento, verificação no histórico, testes `F1_CA1` a `F1_CA14` | [`specs/001-autenticacao`](../../specs/001-autenticacao/spec.md), [relatório da Sprint 1](../sprints/sprint-1-relatorio.md) | 🟢 existe |
 | Regras ArchUnit de cada serviço (57 no total), verdes em `mvn verify` | `src/test/java/.../architecture` | 🟢 existe |
 | Imagem de cada serviço e ambiente local completo: serviços, bancos, Kafka, Kafka UI, RabbitMQ, Mailpit | `Dockerfile`, `docker-compose.yml` | 🟢 existe — subida completa ensaiada na Sprint 1 |
+| Collection do Postman com uma requisição por situação dos endpoints de hoje e um print de cada resposta ([ADR-017](../adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md)) | [`postman/`](../../postman/README.md) | 🟢 existe · 🔵 planejado: os endpoints de F2 a F5 |
 | Esteira de CI | `.github/workflows/ci.yml` | 🟢 existe |
 
 ### 7.2 Planejado
@@ -453,7 +454,7 @@ Pelas sprints do [roadmap](../roadmap.md):
    `@BatchMapping`, teste de reconstrução.
 4. **Sprint 5 — resiliência e observabilidade (F6, parte 1):** métricas, saúde com o broker, logs
    correlacionados, expurgo da caixa de saída, procedimentos de reprocessamento.
-5. **Sprint 6 — entrega (F6, parte 2):** collection, OWASP ZAP, README final, ensaio em máquina limpa.
+5. **Sprint 6 — entrega (F6, parte 2):** conferência final da collection, OWASP ZAP, README final, ensaio em máquina limpa.
 
 ### 7.3 Parâmetros fixados
 
@@ -557,4 +558,4 @@ do [histórico](../c4/componentes-historico.drawio) e das [notificações](../c4
 | 16/12/2026 | 0.1 | Criação do documento: três serviços, dois canais de mensagens (ADR-006), caixa de saída por canal, C4 dos níveis 1 a 3. | Felipe Dias Mac Dowell |
 | 16/12/2026 | 0.2 | Referências às aulas da Pós-Tech e aos projetos guardados em `docs/referencias`. | Felipe Dias Mac Dowell |
 | 18/12/2026 | 1.0 | Versão final para a Sprint 1: resumo para o arquiteto, parâmetros fixados e situação com os esqueletos e as regras ArchUnit da Sprint 0. | Felipe Dias Mac Dowell |
-| 19/12/2026 | 1.1 | Situação ao fim da Sprint 1: F1 entregue, três serviços no compose com a subida ensaiada, 57 regras ArchUnit. | Felipe Dias Mac Dowell |
+| 19/12/2026 | 1.1 | Situação ao fim da Sprint 1: F1 entregue, três serviços no compose com a subida ensaiada, 57 regras ArchUnit; collection do Postman antecipada e ADR-016 e ADR-017. | Felipe Dias Mac Dowell |

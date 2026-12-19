@@ -18,7 +18,10 @@ produção antes da especificação e do plano que ela implementa. A governança
 > **Estado atual: Sprint 1 (segurança, F1) concluída em 2026-12-19.** O agendamento emite o
 > token JWT RS256 para os três perfis, o histórico o verifica só com a chave pública, e os três
 > serviços sobem no `docker compose` com os bancos e os dois brokers. O build roda os testes
-> `F1_CA1` a `F1_CA14` e 57 regras ArchUnit. Consultas (F2, F3) chegam na Sprint 2. A Sprint 0
+> `F1_CA1` a `F1_CA14` e 57 regras ArchUnit. A [collection do Postman](postman/README.md) cobre
+> cada situação dos endpoints de hoje, com um print de cada resposta, e a
+> [aderência ao enunciado](docs/auditoria/aderencia-ao-enunciado.md) diz o que já está atendido.
+> Consultas (F2, F3) chegam na Sprint 2. A Sprint 0
 > entregou a documentação — constituição 2.0.0, 15 ADRs, specs F1 a F6, roadmap, arquitetura e DAS
 > por serviço, diagramas C4, modelo de dados e as [referências](docs/referencias/README.md) —, e a
 > conferência da concepção está na [auditoria](docs/auditoria/auditoria-da-concepcao.md).
@@ -243,7 +246,7 @@ mensagem, retry e DLQ. E-mails no Mailpit (http://localhost:8025).
 
 ## 7. Decisões e interpretação das permissões
 
-Quinze registros em [`docs/adr/`](docs/adr/README.md), cada um com as aulas e os projetos em que se apoia. Os que definem o desenho:
+Dezessete registros em [`docs/adr/`](docs/adr/README.md), cada um com as aulas e os projetos em que se apoia. Os que definem o desenho e a entrega:
 
 | ADR | Decisão |
 | --- | --- |
@@ -254,6 +257,8 @@ Quinze registros em [`docs/adr/`](docs/adr/README.md), cada um com as aulas e os
 | [ADR-005](docs/adr/ADR-005-rest-no-agendamento-graphql-no-historico.md) | REST no agendamento, GraphQL somente no histórico |
 | [ADR-006](docs/adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md) | Kafka para o histórico, RabbitMQ para as notificações |
 | [ADR-011](docs/adr/ADR-011-interpretacao-das-permissoes.md) | Interpretação das permissões do enunciado |
+| [ADR-016](docs/adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md) | Toda sprint fecha com testes de unidade, de arquitetura e de integração para cada situação, nova e anterior |
+| [ADR-017](docs/adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md) | Toda sprint fecha com a collection do Postman em dia e um print de cada resposta |
 
 ### Interpretação das permissões (importante para a avaliação)
 
@@ -288,7 +293,21 @@ em `src/test`.
 
 **Rastreabilidade** (Princípio II): cada critério de aceite tem ao menos um teste com o código do
 critério no nome, no formato `F<n>_CA<m>_descricaoCurta` — por exemplo
-`F3_CA6_enfermeiroNaoRegistraAtendimento`.
+`F3_CA6_enfermeiroNaoRegistraAtendimento`. Além dos critérios, cada situação possível de cada
+endpoint tem teste
+([ADR-016](docs/adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)); a matriz da
+Sprint 1 está no [relatório](docs/sprints/sprint-1-relatorio.md#82-matriz-de-situações).
+
+### Collection do Postman
+
+A pasta [`postman/`](postman/README.md) tem a collection e o ambiente para importar no Postman,
+com uma requisição por situação de cada endpoint disponível, as verificações automáticas de cada
+uma e um [print de cada resposta](postman/prints/indice.md). Para rodar tudo pelo Newman, com o
+compose de pé:
+
+```powershell
+sh postman/ferramentas/executar.sh
+```
 
 O relatório do OWASP ZAP baseline entra na Sprint 6.
 
@@ -319,16 +338,17 @@ hospital-tech-challenge/
 ├── Dockerfile                        # um alvo por serviço
 ├── docker-compose.yml                # serviços e infraestrutura (perfil local)
 ├── certs/                            # par RSA gerado na máquina; fora do Git
+├── postman/                          # collection, ambiente, prints e ferramentas
 ├── .specify/memory/constitution.md   # governança (SDD)
 ├── specs/                            # F1 a F6: spec.md + checklists; F1 com plano, tarefas e quickstart
 └── docs/
     ├── roadmap.md                    # plano, contratos e sprints
-    ├── adr/                          # ADR-001 a ADR-015
+    ├── adr/                          # ADR-001 a ADR-017
     ├── DAS/                          # documento de arquitetura: sistema e cada serviço
     ├── c4/                           # diagramas C4 (draw.io), níveis 1 a 3
     ├── arquitetura/                  # um documento por serviço
     ├── db/                           # modelo de dados por serviço
-    ├── auditoria/                    # auditoria da concepção
+    ├── auditoria/                    # auditoria da concepção e aderência ao enunciado
     ├── referencias/                  # aulas, projetos de referência e normas
     ├── sprints/                      # relatório por sprint
     ├── sdd/                          # prompts do Spec Kit

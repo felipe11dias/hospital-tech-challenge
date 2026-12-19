@@ -27,7 +27,8 @@ Os 14 critérios de aceite (CA1 a CA14) têm teste nomeado `F1_CA<n>_…`, e as 
 | US2 | T036–T040 | `Usuario.identificacaoDePaciente()`, claim `pacienteId` só no PACIENTE e 500 `dados-inconsistentes` para o PACIENTE sem cadastro de paciente | `58f52a1` |
 | US3 | T041–T046 | Segurança do histórico com a chave pública e testes de CA7 a CA10 nos dois serviços | `905e64e` |
 | US4 | T047–T051 | Classe `Permissoes` com a matriz do agendamento, testes de CA11 a CA14 e a regra de `@PreAuthorize` | `9c91fff` |
-| Fechamento | T052–T056 | Ensaio do quickstart, documentos, análise de consistência e README | esta branch |
+| Fechamento | T052–T056 | Ensaio do quickstart, documentos, análise de consistência e README | `cbbf90a` |
+| Validação de ponta a ponta | — | Collection do Postman com 34 requisições e os prints, correção do 405 e do 404, testes do perfil `local` e os ADR-016 e ADR-017 ([seção 8](#8-validação-de-ponta-a-ponta)) | branch `feature/sprint-1-validacao-e-collection` |
 
 ## 3. Ensaio do quickstart
 
@@ -57,10 +58,14 @@ Feito em 2026-12-19 com o [quickstart](../../specs/001-autenticacao/quickstart.m
 | Spec, plano e tarefas coerentes com o código | `/speckit-analyze` na T055 | uma lacuna alta corrigida (ver 5, coerência entre perfil e cadastro) e ajustes de texto no plano |
 | Tudo sobe no compose (RNF2) | seção 2 do ensaio | os três serviços e a infraestrutura de pé; pendência da Sprint 0 resolvida |
 | Sem dado pessoal nos documentos | busca por e-mail e RM nos arquivos alterados | nenhum |
+| Cada situação com teste automatizado ([ADR-016](../adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)) | [matriz de situações](#82-matriz-de-situações) | 38 situações, todas com teste; 124 + 27 + 15 testes verdes |
+| Collection e prints em dia ([ADR-017](../adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md)) | `postman/ferramentas/executar.sh`, duas vezes seguidas | 34 requisições, 122 verificações, 0 falhas nas duas execuções; 34 prints |
 
 ## 5. Decisões tomadas durante a sprint
 
-Nenhuma pede ADR novo: todas detalham o ADR-007 e o ADR-013, ou são ajuste de implementação.
+Nenhuma decisão de implementação pediu ADR novo: todas detalham o ADR-007 e o ADR-013. Os ADR-016 e
+ADR-017 vieram depois, da validação de ponta a ponta, e mudam o fechamento das próximas sprints
+([seção 8](#8-validação-de-ponta-a-ponta)).
 
 - **Nomes das variáveis das chaves.** No host, `JWT_PRIVATE_KEY_FILE` e `JWT_PUBLIC_KEY_FILE`
   (caminho do arquivo montado); no contêiner, `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY` (o recurso que
@@ -87,6 +92,11 @@ Nenhuma pede ADR novo: todas detalham o ADR-007 e o ADR-013, ou são ajuste de i
   passou a valer para os três perfis (`Usuario.conferirCadastroDoPerfil()`), no domínio, e responde
   500, porque o defeito é do dado, não do pedido.
 
+- **Outro método na rota do token.** A cadeia Basic negava tudo que não fosse POST, e um `GET`
+  com credenciais válidas recebia 403 "O seu perfil não permite esta operação". Agora outro método
+  segue até o MVC, que responde 405 com `Allow: POST`. A rota não tem handler para outros métodos,
+  então nada fica exposto.
+
 ## 6. Pendências e riscos
 
 | Item | Tipo | Próximo passo |
@@ -108,4 +118,84 @@ Gerar o par de chaves em `certs/` (README) e então:
 docker compose up --build -d
 ```
 
-Depois, seguir as seções 3 a 6 do [quickstart](../../specs/001-autenticacao/quickstart.md).
+Depois, seguir as seções 3 a 6 do [quickstart](../../specs/001-autenticacao/quickstart.md), ou
+rodar a collection inteira (roteiro em [`postman/README.md`](../../postman/README.md)):
+
+```powershell
+sh postman/ferramentas/executar.sh
+```
+
+## 8. Validação de ponta a ponta
+
+Feita em 2026-12-19, depois do merge do fechamento. O objetivo era testar no ambiente real tudo o
+que existe e comparar com o enunciado; a comparação está em
+[aderência ao enunciado](../auditoria/aderencia-ao-enunciado.md). Para isso, a collection do
+Postman, prevista para a Sprint 6, foi antecipada.
+
+### 8.1 O que a validação encontrou
+
+| Achado | Antes | Depois | Teste que passou a provar |
+| --- | --- | --- | --- |
+| `GET` na rota do token | 403 `acesso-negado`, "O seu perfil não permite esta operação" | 405 `metodo-nao-permitido`, `Allow: POST` | `AuthTokenIT.outroMetodoNaRotaDoTokenRecebe405ComAllowPost` |
+| Rota inexistente com token válido | 404 com "No static resource …", sem `type` | 404 `nao-encontrado`, em português | `AgendamentoServiceApplicationIT.aceitaTokenValidoERespondeRotaInexistenteComProblemDetail` |
+| Rotas abertas no perfil `local` | sem teste | provadas nos três serviços | `RotasPublicasDoPerfilLocalIT` (agendamento e histórico), `ActuatorDoPerfilLocalIT` (notificações) |
+
+A falta de teste para situações como essas, que nenhum critério de aceite enumera, levou ao
+[ADR-016](../adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md). Manter a collection
+e os prints em dia a cada sprint é o
+[ADR-017](../adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md).
+
+### 8.2 Matriz de situações
+
+Cada situação possível do que a Sprint 1 entregou, o teste automatizado que a prova e o print da
+collection, quando ela se alcança por HTTP.
+
+| # | Situação | Teste automatizado (camada) | Print |
+| --- | --- | --- | --- |
+| 1 | Médico recebe token com perfil, `uid` e validade de 1 hora | `AuthTokenIT.F1_CA1_…` (HTTP); `EmitirTokenUseCaseTest.F1_CA1_…` (application) | [01](../../postman/prints/01-token-do-medico.png) |
+| 2 | Enfermeira recebe token com o perfil ENFERMEIRO | `AuthTokenIT.F1_CA2_…` | [02](../../postman/prints/02-token-da-enfermeira.png) |
+| 3 | Paciente recebe token com `pacienteId` | `AuthTokenIT.F1_CA5_…`; `TokenGatewayTest.F1_CA5_…` (adapter) | [03](../../postman/prints/03-token-da-paciente.png) |
+| 4 | Médico e enfermeira não recebem `pacienteId` | `AuthTokenIT.F1_CA6_…`; `TokenGatewayTest.F1_CA6_…`; `UsuarioTest.identificacaoDePaciente…` (domain) | [01](../../postman/prints/01-token-do-medico.png) |
+| 5 | Claims do contrato; `roles` sem prefixo `ROLE_` | `TokenGatewayTest.montaOsClaimsDoContrato`, `rolesNuncaLevaOPrefixo` | [01](../../postman/prints/01-token-do-medico.png) |
+| 6 | Senha errada: 401 sem token | `AuthTokenIT.F1_CA3_…` | [41](../../postman/prints/41-token-com-senha-errada.png) |
+| 7 | Usuário inexistente: a mesma resposta da senha errada | `AuthTokenIT.F1_CA4_…`; `CarregarCredencialUseCaseTest.loginInexistenteDevolveVazio` | [42](../../postman/prints/42-token-de-usuario-inexistente.png) |
+| 8 | Pedido de token sem credenciais | `AuthTokenIT.semCabecalhoBasicRecebeAMesmaResposta` | [43](../../postman/prints/43-token-sem-credenciais.png) |
+| 9 | Token não serve para pedir outro token | `AuthTokenIT.tokenNaoServeParaPedirOutroToken` | [44](../../postman/prints/44-token-pedido-com-bearer.png) |
+| 10 | Outro método na rota do token: 405 | `AuthTokenIT.outroMetodoNaRotaDoTokenRecebe405ComAllowPost` | [45](../../postman/prints/45-get-na-rota-do-token.png) |
+| 11 | Cadastro de outro tipo que o do perfil: 500 `dados-inconsistentes` | `AuthTokenIT.pacienteSemCadastroDePacienteRecebe500DadosInconsistentes`; `EmitirTokenUseCaseTest` (dois casos); `UsuarioTest` (quatro casos) | [55](../../postman/prints/55-token-de-usuario-com-cadastro-de-outro-tipo.png) |
+| 12 | Login em branco não consulta o banco | `CarregarCredencialUseCaseTest.loginEmBrancoDevolveVazioSemConsultar` | — (o Basic exige login) |
+| 13 | Senha acima de 72 bytes não vira hash | `PasswordEncoderConfigTest.recusarSenhaAcimaDeSetentaEDoisBytes`, `aceitarSenhaDeAteSetentaEDoisBytes` | — (não há cadastro pela API) |
+| 14 | Senha de demonstração confere com o hash da `V1` | `PasswordEncoderConfigTest.conferirASenhaDeDemonstracaoContraOHashDaMigracao` | [01](../../postman/prints/01-token-do-medico.png) a [03](../../postman/prints/03-token-da-paciente.png) |
+| 15 | Agendamento sem token: 401 Bearer | `ProtecaoDasRotasIT.F1_CA7_…`; `AgendamentoServiceApplicationIT.recusaRequisicaoSemTokenComProblemDetail` | [46](../../postman/prints/46-agendamento-sem-token.png) |
+| 16 | Agendamento com token adulterado ou de outra chave: 401 | `ProtecaoDasRotasIT.F1_CA9_…` | [47](../../postman/prints/47-agendamento-com-token-adulterado.png), [48](../../postman/prints/48-agendamento-com-token-de-outra-chave.png) |
+| 17 | Agendamento com token expirado: 401 | `ProtecaoDasRotasIT.F1_CA8_…` | [49](../../postman/prints/49-agendamento-com-token-expirado.png) |
+| 18 | A recusa não diz o motivo | `ProtecaoDasRotasIT.aRecusaNaoDizOMotivo` | [46](../../postman/prints/46-agendamento-sem-token.png) a [49](../../postman/prints/49-agendamento-com-token-expirado.png) |
+| 19 | Token válido passa pela cadeia JWT do agendamento | `ProtecaoDasRotasIT.tokenValidoPassaDoFiltro` | [12](../../postman/prints/12-agendamento-aceita-o-token-do-medico.png), [22](../../postman/prints/22-agendamento-aceita-o-token-da-enfermeira.png), [32](../../postman/prints/32-agendamento-aceita-o-token-da-paciente.png) |
+| 20 | Rota inexistente: 404 `nao-encontrado` | `AgendamentoServiceApplicationIT.aceitaTokenValidoERespondeRotaInexistenteComProblemDetail` | [12](../../postman/prints/12-agendamento-aceita-o-token-do-medico.png) |
+| 21 | Histórico sem token, com token adulterado, de outra chave ou expirado: 401 | `VerificacaoDoTokenIT.F1_CA7_…`, `F1_CA8_…`, `F1_CA9_…` | [50](../../postman/prints/50-historico-sem-token.png) a [53](../../postman/prints/53-historico-com-token-expirado.png) |
+| 22 | Histórico aceita o token sem cadastro de usuários | `VerificacaoDoTokenIT.F1_CA10_…`; regra `historico_nao_conhece_usuarios` | [11](../../postman/prints/11-historico-aceita-o-token-do-medico.png), [21](../../postman/prints/21-historico-aceita-o-token-da-enfermeira.png), [31](../../postman/prints/31-historico-aceita-o-token-da-paciente.png) |
+| 23 | Paciente não pode agendar: 403, não 401 | `PermissoesTest.F1_CA11_…`; `ProblemDetailAccessDeniedHandlerTest` | — (rota na Sprint 2) |
+| 24 | Enfermeira não registra atendimento; médico registra | `PermissoesTest.F1_CA12_…`, `F1_CA13_…` | — (rota na Sprint 2) |
+| 25 | Token sem `roles` não passa em nenhuma operação | `PermissoesTest.tokenSemRolesNaoPassaEmNenhumaOperacao` | — (rota na Sprint 2) |
+| 26 | Banco recusa segundo perfil para o mesmo usuário | `PerfilUnicoIT.F1_CA14_…` | — (restrição do banco) |
+| 27 | Banco recusa usuário sem cadastro, com dois cadastros ou dois usuários no mesmo cadastro | `IdentidadeSchemaIT` (três casos) | — (restrição do banco) |
+| 28 | Banco recusa perfil fora do domínio | `IdentidadeSchemaIT.perfilForaDoDominioERecusado` | — (restrição do banco) |
+| 29 | Todo hash gravado é BCrypt; um usuário por perfil na carga | `IdentidadeSchemaIT.todoHashDeSenhaGravadoEBCrypt`, `cargaDeDemonstracaoTemUmUsuarioPorPerfil` | — (dado do banco) |
+| 30 | Invariantes do usuário: login, perfil, hash e um só cadastro de pessoa | `UsuarioTest` (oito casos) | — (domínio) |
+| 31 | Leitura do usuário com perfil e vínculo pela persistência | `UsuarioDataSourceJpaIT`; `UsuarioGatewayTest` | [01](../../postman/prints/01-token-do-medico.png) a [03](../../postman/prints/03-token-da-paciente.png) |
+| 32 | Chave privada ausente, pasta no lugar dela ou fora do PKCS#8: o agendamento não sobe | `ContextoSemChavePrivadaIT`; `ChavesRsaTest` | — (o serviço nem sobe) |
+| 33 | Chave pública ausente, pasta no lugar dela ou fora do formato: o histórico não sobe | `ContextoSemChavePublicaIT` | — (o serviço nem sobe) |
+| 34 | Fora do perfil `local`, o Actuator exige token e o GraphiQL fica desligado | `AgendamentoServiceApplicationIT.actuatorExigeTokenForaDoPerfilLocal`; `HistoricoServiceApplicationIT` (dois casos) | — (o compose usa o perfil `local`) |
+| 35 | No perfil `local`, health, info, prometheus, OpenAPI e Swagger UI do agendamento abrem sem token, e a API não | `RotasPublicasDoPerfilLocalIT` (agendamento) | [61](../../postman/prints/61-agendamento-health.png) a [65](../../postman/prints/65-agendamento-swagger-ui.png) |
+| 36 | No perfil `local`, o Actuator do histórico abre sem token, e o GraphQL não | `RotasPublicasDoPerfilLocalIT` (histórico) | [69](../../postman/prints/69-historico-health.png) a [71](../../postman/prints/71-historico-prometheus.png) |
+| 37 | Notificações: Actuator com MongoDB, liveness, info e prometheus | `ActuatorDoPerfilLocalIT`; `NotificacaoServiceApplicationIT` | [66](../../postman/prints/66-notificacoes-health.png) a [68](../../postman/prints/68-notificacoes-prometheus.png) |
+| 38 | Arquitetura de cada serviço | 57 regras ArchUnit (agendamento 30, histórico 15, notificações 12) | — (build) |
+
+**Totais.** Agendamento: 124 testes. Histórico: 27. Notificações: 15. São 166 testes no total,
+contra 157 no fechamento.
+
+### 8.3 Collection e prints
+
+As [34 requisições](../../postman/README.md) cobrem as situações 1 a 22 e 35 a 37. Elas rodaram
+pelo Newman duas vezes seguidas, com 122 verificações e nenhuma falha. Os
+[34 prints](../../postman/prints/indice.md) saíram da última execução.
