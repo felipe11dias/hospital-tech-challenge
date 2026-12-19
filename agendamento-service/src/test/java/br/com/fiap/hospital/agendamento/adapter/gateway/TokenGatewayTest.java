@@ -38,6 +38,35 @@ class TokenGatewayTest {
     }
 
     @Test
+    void F1_CA5_tokenDoPacienteTrazPacienteId() {
+        UUID maria = UUID.fromString("a1000000-0000-4000-8000-000000000001");
+        Usuario paciente = Usuario.reconstituir(UUID.fromString("d1000000-0000-4000-8000-000000000003"),
+                "paciente.maria", "$2a$10$hash", Perfil.PACIENTE, maria, null, null);
+
+        TokenData dados = claimsDe(paciente);
+
+        assertThat(dados.pacienteId()).isEqualTo(maria.toString());
+        assertThat(dados.roles()).containsExactly("PACIENTE");
+    }
+
+    @Test
+    void F1_CA6_tokenDoMedicoNaoTrazPacienteId() {
+        Usuario medico = Usuario.reconstituir(UUID.fromString("d1000000-0000-4000-8000-000000000001"),
+                "dr.house", "$2a$10$hash", Perfil.MEDICO, null, UUID.fromString("b1000000-0000-4000-8000-000000000001"), null);
+
+        assertThat(claimsDe(medico).pacienteId()).isNull();
+    }
+
+    private static TokenData claimsDe(Usuario usuario) {
+        AtomicReference<TokenData> recebido = new AtomicReference<>();
+        TokenGateway.create(dados -> {
+            recebido.set(dados);
+            return "assinado";
+        }).emitir(usuario, EMITIDO, EXPIRA);
+        return recebido.get();
+    }
+
+    @Test
     void rolesNuncaLevaOPrefixo() {
         for (Perfil perfil : Perfil.values()) {
             assertThat(perfil.name()).doesNotStartWith("ROLE_");
