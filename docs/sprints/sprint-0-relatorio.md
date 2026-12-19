@@ -1,6 +1,6 @@
 # Relatório da Sprint 0 — Concepção
 
-**Data:** 2026-12-16 · **Constituição:** [2.0.0](../../.specify/memory/constitution.md)
+**Período:** 2026-12-16 a 2026-12-18 · **Constituição:** [2.0.0](../../.specify/memory/constitution.md)
 
 ## 1. Resumo
 

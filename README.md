@@ -15,7 +15,7 @@ produção antes da especificação e do plano que ela implementa. A governança
 [`.specify/memory/constitution.md`](.specify/memory/constitution.md), as especificações em
 [`specs/`](specs/constitution.md) e o plano em [`docs/roadmap.md`](docs/roadmap.md).
 
-> **Estado atual: Sprint 0 (concepção) concluída em 2026-12-16.** O repositório tem a
+> **Estado atual: Sprint 0 (concepção) concluída em 2026-12-18.** O repositório tem a
 > documentação completa — constituição 2.0.0, 15 ADRs, specs F1 a F6, roadmap, arquitetura e DAS
 > por serviço, diagramas C4, modelo de dados e as [referências](docs/referencias/README.md) (aulas
 > da Pós-Tech, projetos de referência e normas) — e a infraestrutura local (bancos, Kafka,
@@ -249,12 +249,12 @@ O relatório do OWASP ZAP baseline entra na Sprint 6.
 
 | Sprint | Objetivo | Estado |
 | --- | --- | --- |
-| 0 | Concepção: referências, constituição, ADRs, specs, roadmap, arquitetura, infraestrutura | **concluída** (2026-12-16) |
+| 0 | Concepção: referências, constituição, ADRs e DAS aceitos, specs, roadmap, esqueletos com ArchUnit, infraestrutura | **concluída** (2026-12-18) |
 | 1 | Segurança (F1), `Dockerfile` e serviços no compose | pendente |
 | 2 | Agendamento REST (F2, F3) | pendente |
-| 3 | Mensageria e notificações (F4) | pendente |
+| 3 | Mensageria e notificações (F4), com a resiliência do envio de e-mail | pendente |
 | 4 | Histórico GraphQL (F5) | pendente |
-| 5 | Resiliência e observabilidade | pendente |
+| 5 | Resiliência e observabilidade: métricas, expurgo e reprocessamento | pendente |
 | 6 | Qualidade e entrega (F6) | pendente |
 
 Relatório da Sprint 0: [`docs/sprints/sprint-0-relatorio.md`](docs/sprints/sprint-0-relatorio.md).
