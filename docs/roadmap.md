@@ -428,7 +428,7 @@ Objetivo: ninguém entra sem token, e os três serviços sobem no compose.
 - [x] Agendamento — `UserDetailsService` na infraestrutura chamando o adapter; duas cadeias de filtros (Basic só no `/auth/token`, JWT no resto)
 - [x] Agendamento — `JwtTokenEncoder` (Nimbus) atrás de `ITokenEncoder`; chaves RSA geradas com OpenSSL e montadas por volume
 - [x] Histórico — resource server com a chave pública, sem tabela de usuários (F1 FR-011)
-- [ ] README — gerar o par RSA com OpenSSL em `certs/`: a privada só no agendamento, a pública só no histórico
+- [x] README — gerar o par RSA com OpenSSL em `certs/`: a privada só no agendamento, a pública só no histórico
 - [x] Matriz de permissões como código (`Permissoes`), aplicada pelos `*RestController` de F2 e F3 quando eles existirem
 - [x] Três regras ArchUnit novas: `@PreAuthorize` só nos `*RestController`, `UserDetailsService` só na segurança da API, histórico sem cadastro de usuários (57 no total)
 - [x] Testes F1 CA1–CA14 nos dois serviços (CA11–CA13 sobre a regra de autorização; de ponta a ponta nas Sprints 2 e 3)

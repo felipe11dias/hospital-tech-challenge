@@ -15,14 +15,15 @@ produção antes da especificação e do plano que ela implementa. A governança
 [`.specify/memory/constitution.md`](.specify/memory/constitution.md), as especificações em
 [`specs/`](specs/constitution.md) e o plano em [`docs/roadmap.md`](docs/roadmap.md).
 
-> **Estado atual: Sprint 0 (concepção) concluída em 2026-12-18.** O repositório tem a
-> documentação completa — constituição 2.0.0, 15 ADRs, specs F1 a F6, roadmap, arquitetura e DAS
-> por serviço, diagramas C4, modelo de dados e as [referências](docs/referencias/README.md) (aulas
-> da Pós-Tech, projetos de referência e normas) — e a infraestrutura local (bancos, Kafka,
-> RabbitMQ, Mailpit) e os três serviços em esqueleto, cada um com as regras ArchUnit da sua
-> arquitetura (54 regras, verdes em `mvn verify`). As funcionalidades começam na Sprint 1. A
-> conferência da concepção está na
-> [auditoria](docs/auditoria/auditoria-da-concepcao.md).
+> **Estado atual: Sprint 1 (segurança, F1) concluída em 2026-12-19.** O agendamento emite o
+> token JWT RS256 para os três perfis, o histórico o verifica só com a chave pública, e os três
+> serviços sobem no `docker compose` com os bancos e os dois brokers. O build roda os testes
+> `F1_CA1` a `F1_CA14` e 57 regras ArchUnit. Consultas (F2, F3) chegam na Sprint 2. A Sprint 0
+> entregou a documentação — constituição 2.0.0, 15 ADRs, specs F1 a F6, roadmap, arquitetura e DAS
+> por serviço, diagramas C4, modelo de dados e as [referências](docs/referencias/README.md) —, e a
+> conferência da concepção está na [auditoria](docs/auditoria/auditoria-da-concepcao.md).
+> Relatórios: [Sprint 0](docs/sprints/sprint-0-relatorio.md) e
+> [Sprint 1](docs/sprints/sprint-1-relatorio.md).
 
 ## 1. O que é o sistema e quais requisitos atende
 
@@ -95,24 +96,46 @@ A modelagem está em [`docs/db/`](docs/db/README.md), em quatro versões que aco
 ### Pré-requisitos
 
 - **Docker** e **Docker Compose**.
+- **OpenSSL**, para gerar o par de chaves (no Windows, vem com o Git for Windows).
 - Para rodar o build fora do Docker: JDK 21 (o Maven vem pelo wrapper `./mvnw`).
 
-### Subir a infraestrutura (estado atual)
+### 1. Gerar o par de chaves RSA (único passo manual)
+
+O token é assinado com a chave privada, que fica **só no agendamento**; o histórico recebe **só
+a pública** ([ADR-007](docs/adr/ADR-007-jwt-rs256-emitido-pelo-agendamento.md)). Nenhuma chave
+vai para o Git: `certs/*` está no `.gitignore`, e o CI reprova o build se achar uma.
 
 ```powershell
-docker compose up -d
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out certs/private.pem
 ```
 
-Sobe os três bancos, o Kafka e a sua interface, o RabbitMQ e o Mailpit. Os três serviços entram no compose na Sprint 1, com
-o `Dockerfile` e a geração do par de chaves RSA documentada aqui.
+```powershell
+openssl rsa -in certs/private.pem -pubout -out certs/public.pem
+```
+
+O `genpkey` grava em PKCS#8, o formato que o agendamento lê. Para usar um par guardado em outro
+lugar, aponte `JWT_PRIVATE_KEY_FILE` e `JWT_PUBLIC_KEY_FILE` para os arquivos num `.env`
+([`.env.example`](.env.example)). Sem a chave, o serviço não sobe: o agendamento sem a privada,
+o histórico sem a pública.
+
+### 2. Subir tudo
+
+```powershell
+docker compose up --build -d
+```
+
+Sobe os três serviços, construídos pelos alvos do [`Dockerfile`](Dockerfile) no perfil `local`,
+os três bancos, o Kafka e a sua interface, o RabbitMQ e o Mailpit. Cada serviço responde
+`"status":"UP"` em `/actuator/health` quando está pronto. O passo a passo com as verificações
+esperadas está no [quickstart da F1](specs/001-autenticacao/quickstart.md).
 
 ### Portas
 
 | Componente | Porta | Endereço |
 | --- | --- | --- |
-| agendamento-service | 8081 | `./mvnw -pl agendamento-service spring-boot:run`; no compose a partir da Sprint 1 |
-| notificacao-service | 8082 | `./mvnw -pl notificacao-service spring-boot:run`; no compose a partir da Sprint 1 |
-| historico-service | 8083 | `./mvnw -pl historico-service spring-boot:run`; no compose a partir da Sprint 1 |
+| agendamento-service | 8081 | http://localhost:8081/actuator/health |
+| notificacao-service | 8082 | http://localhost:8082/actuator/health |
+| historico-service | 8083 | http://localhost:8083/actuator/health |
 | Kafka (cliente) | 9092 | — |
 | Kafka (interface) | 8090 | http://localhost:8090 |
 | RabbitMQ (painel) | 15672 | http://localhost:15672 (guest / guest) |
@@ -120,6 +143,9 @@ o `Dockerfile` e a geração do par de chaves RSA documentada aqui.
 | PostgreSQL agendamento | 5433 | — |
 | MongoDB notificações | 27017 | — |
 | PostgreSQL histórico | 5435 | — |
+
+Para rodar um serviço fora do compose, com a infraestrutura de pé: `./mvnw -pl <serviço>
+spring-boot:run -Dspring-boot.run.profiles=local` (as chaves são lidas de `certs/`).
 
 Para mudar usuário e senha dos bancos ou do broker, copie [`.env.example`](.env.example) para
 `.env`. Para mudar as portas, altere o lado esquerdo dos mapeamentos em
@@ -133,17 +159,36 @@ docker compose down -v
 
 ## 4. Usuários de demonstração
 
-Entram na Sprint 1, com a migração da F1 (senhas em BCrypt):
+Carregados pela migração `V1` do agendamento, com as senhas em BCrypt no banco. São valores de
+demonstração, sem uso fora do ambiente local
+([research R14](specs/001-autenticacao/research.md#r14--carga-de-demonstração)):
 
-| Usuário | Perfil | Senha |
-| --- | --- | --- |
-| `dr.house` | MEDICO | definida na Sprint 1 |
-| `enf.ana` | ENFERMEIRO | definida na Sprint 1 |
-| `paciente.maria` | PACIENTE | definida na Sprint 1 |
+| Usuário | Perfil | Senha | Cadastro vinculado |
+| --- | --- | --- | --- |
+| `dr.house` | MEDICO | `Senha@Medico1` | Gregory House, Clínica médica |
+| `enf.ana` | ENFERMEIRO | `Senha@Enfermeira1` | Ana Lima |
+| `paciente.maria` | PACIENTE | `Senha@Paciente1` | Maria Souza (`pacienteId` `a1000000-0000-4000-8000-000000000001`) |
+
+### Obter um token
+
+```powershell
+curl.exe -s -X POST -u dr.house:Senha@Medico1 http://localhost:8081/api/v1/auth/token
+```
+
+Resposta `200`, com `Cache-Control: no-store`:
+
+```json
+{ "token": "eyJhbGciOiJSUzI1NiJ9…", "tipo": "Bearer", "expiraEm": "2026-12-19T15:00:00Z" }
+```
+
+O token vale 1 hora e declara `sub` (login), `uid` (o usuário), `roles` (o perfil) e, só para o
+PACIENTE, `pacienteId`. Use-o como `Authorization: Bearer <token>` no agendamento e no histórico.
+Senha errada e usuário inexistente recebem a mesma resposta: `401` em `ProblemDetail`, com
+`WWW-Authenticate: Basic realm="agendamento"`.
 
 ## 5. Endpoints
 
-### Agendamento — REST (Sprints 1 e 2)
+### Agendamento — REST (token na Sprint 1, consultas na Sprint 2)
 
 | Método e rota | Operação | Perfis |
 | --- | --- | --- |
@@ -156,7 +201,7 @@ Entram na Sprint 1, com a migração da F1 (senhas em BCrypt):
 
 Edições exigem `If-Match` com a versão (`ETag`) da consulta: versão desatualizada → 412,
 cabeçalho ausente → 428. Erros em `ProblemDetail` (RFC 9457). Documentação interativa no Swagger
-UI do serviço.
+UI, só no perfil `local`: http://localhost:8081/swagger-ui.html.
 
 ### Histórico — GraphQL (Sprint 4)
 
@@ -175,9 +220,10 @@ O histórico não tem mutations: ele é alimentado pelos anúncios, com consist�
 Os contratos completos — token, REST, GraphQL e eventos — estão no
 [roadmap, seção Contratos](docs/roadmap.md#contratos).
 
-### Em todos os serviços (a partir da Sprint 1)
+### Em todos os serviços
 
-`/actuator/health`, `/actuator/info` e `/actuator/prometheus`.
+`/actuator/health`, `/actuator/info` e `/actuator/prometheus`, abertos sem token só no perfil
+`local`. Fora dele, toda rota exige token: sem ele, `401` em `ProblemDetail`.
 
 ## 6. Mensageria
 
@@ -234,10 +280,11 @@ comandos do agendamento ([ADR-005](docs/adr/ADR-005-rest-no-agendamento-graphql-
 ```
 
 Roda também na integração contínua a cada push ([`ci.yml`](.github/workflows/ci.yml)), junto com
-a varredura de segredos. Já roda as **54 regras ArchUnit** que provam a arquitetura de cada
-serviço — 28 no agendamento (`ArchitectureTest` e `InfrastructureModulesTest`), 14 no histórico e
-12 nas notificações. A partir da Sprint 1 entram os testes de integração com Testcontainers, que
-exigem o Docker rodando.
+a varredura de segredos. Roda as **57 regras ArchUnit** que provam a arquitetura de cada
+serviço — 30 no agendamento (`ArchitectureTest` e `InfrastructureModulesTest`), 15 no histórico e
+12 nas notificações —, os testes de unidade e os de integração com Testcontainers (PostgreSQL e
+MongoDB), que exigem o Docker rodando. Os testes geram um par RSA temporário: nenhuma chave fica
+em `src/test`.
 
 **Rastreabilidade** (Princípio II): cada critério de aceite tem ao menos um teste com o código do
 critério no nome, no formato `F<n>_CA<m>_descricaoCurta` — por exemplo
@@ -250,14 +297,16 @@ O relatório do OWASP ZAP baseline entra na Sprint 6.
 | Sprint | Objetivo | Estado |
 | --- | --- | --- |
 | 0 | Concepção: referências, constituição, ADRs e DAS aceitos, specs, roadmap, esqueletos com ArchUnit, infraestrutura | **concluída** (2026-12-18) |
-| 1 | Segurança (F1), `Dockerfile` e serviços no compose | pendente |
+| 1 | Segurança (F1), `Dockerfile` e serviços no compose | **concluída** (2026-12-19) |
 | 2 | Agendamento REST (F2, F3) | pendente |
 | 3 | Mensageria e notificações (F4), com a resiliência do envio de e-mail | pendente |
 | 4 | Histórico GraphQL (F5) | pendente |
 | 5 | Resiliência e observabilidade: métricas, expurgo e reprocessamento | pendente |
 | 6 | Qualidade e entrega (F6) | pendente |
 
-Relatório da Sprint 0: [`docs/sprints/sprint-0-relatorio.md`](docs/sprints/sprint-0-relatorio.md).
+Relatórios: [Sprint 0](docs/sprints/sprint-0-relatorio.md) e [Sprint 1](docs/sprints/sprint-1-relatorio.md).
+A Sprint 1 não pediu ADR novo: as decisões dela detalham o ADR-002, o ADR-007 e o ADR-013
+([research da F1](specs/001-autenticacao/research.md#r18--decisões-que-exigiriam-adr-novo)).
 
 ## Estrutura do repositório
 
@@ -267,9 +316,11 @@ hospital-tech-challenge/
 ├── agendamento-service/              # Arquitetura Limpa: domain, application, adapter, infrastructure
 ├── historico-service/                # camadas: controller, service, repository, entity...
 ├── notificacao-service/              # camadas: messaging, scheduler, service, repository, mail...
-├── docker-compose.yml                # infraestrutura; os serviços entram na Sprint 1
+├── Dockerfile                        # um alvo por serviço
+├── docker-compose.yml                # serviços e infraestrutura (perfil local)
+├── certs/                            # par RSA gerado na máquina; fora do Git
 ├── .specify/memory/constitution.md   # governança (SDD)
-├── specs/                            # F1 a F6: spec.md + checklists
+├── specs/                            # F1 a F6: spec.md + checklists; F1 com plano, tarefas e quickstart
 └── docs/
     ├── roadmap.md                    # plano, contratos e sprints
     ├── adr/                          # ADR-001 a ADR-015
