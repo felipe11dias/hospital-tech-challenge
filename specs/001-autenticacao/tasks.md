@@ -140,7 +140,7 @@ válido passa (research R12)
 
 ### Implementation for User Story 3
 
-- [ ] T041 [US3] Testes da cadeia JWT do agendamento em `GET /api/v1/consultas/{id}` (a rota ainda sem handler; o filtro responde antes) — **CA7** `F1_CA7_semTokenRecebe401`, **CA8** `F1_CA8_tokenExpiradoRecebe401`, **CA9** `F1_CA9_tokenAdulteradoOuDeOutraChaveRecebe401`, com corpo `ProblemDetail` e `WWW-Authenticate: Bearer` — em `AGT/infrastructure/api/rest/spring/security/ProtecaoDasRotasIT.java` · Depende de: T016, T018, T020
+- [X] T041 [US3] Testes da cadeia JWT do agendamento em `GET /api/v1/consultas/{id}` (a rota ainda sem handler; o filtro responde antes) — **CA7** `F1_CA7_semTokenRecebe401`, **CA8** `F1_CA8_tokenExpiradoRecebe401`, **CA9** `F1_CA9_tokenAdulteradoOuDeOutraChaveRecebe401`, com corpo `ProblemDetail` e `WWW-Authenticate: Bearer` — em `AGT/infrastructure/api/rest/spring/security/ProtecaoDasRotasIT.java` · Depende de: T016, T018, T020
 - [ ] T042 [P] [US3] Criar a segurança do histórico: `SecurityConfig` (Resource Server, `JwtDecoder` com `hospital.jwt.chave-publica`, validação de `exp` e `iss`, rotas públicas da propriedade, `anyRequest().authenticated()`), `RolesClaimAuthoritiesConverter`, `ProblemDetailAuthenticationEntryPoint`, `ProblemDetailAccessDeniedHandler` (duplicados do agendamento de propósito, Princípio IV) — em `HI/security/` · Depende de: T002
 - [ ] T043 [P] [US3] Apoio de teste do histórico: par RSA gerado na hora, chave pública por `@DynamicPropertySource` e fábrica dos mesmos claims do contrato (research R16) — em `HIT/support/ChavesDeTeste.java` e `HIT/support/TokensDeTeste.java` · Depende de: —
 - [ ] T044 [US3] Regra ArchUnit `historico_nao_conhece_usuarios` (research R17) — em `HIT/architecture/ArchitectureTest.java` · Depende de: T042
