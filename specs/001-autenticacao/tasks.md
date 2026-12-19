@@ -53,7 +53,7 @@ Os três módulos Maven da Sprint 0. Abreviações usadas nas tarefas:
 - [X] T003 [P] Criar o perfil `local` das notificações, só com o que o compose precisa — em `NOR/application-local.yml` · Depende de: —
 - [X] T004 [P] Acrescentar `JWT_PRIVATE_KEY_FILE` e `JWT_PUBLIC_KEY_FILE`, os caminhos dos arquivos de chave na máquina que o compose monta por volume (nunca o conteúdo); dentro do contêiner, o compose define `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY` (T006) — em `.env.example` · Depende de: —
 - [X] T005 Criar o build multi-estágio: estágio `build` em `eclipse-temurin:21-jdk` com `./mvnw -B -ntp -pl <módulo> -am package -DskipTests`; alvos `agendamento`, `historico` e `notificacao` em `eclipse-temurin:21-jre`, usuário não root — em `Dockerfile` e `.dockerignore` · Depende de: —
-- [ ] T006 Acrescentar os blocos `agendamento` (8081), `notificacao` (8082) e `historico` (8083): `build.target`, `SPRING_PROFILES_ACTIVE=local`, endereços da rede interna, `depends_on` com `service_healthy`; volume somente leitura `./certs/private.pem` só no agendamento e `./certs/public.pem` só no histórico; atualizar o cabeçalho do arquivo — em `docker-compose.yml` · Depende de: T001, T002, T003, T005
+- [X] T006 Acrescentar os blocos `agendamento` (8081), `notificacao` (8082) e `historico` (8083): `build.target`, `SPRING_PROFILES_ACTIVE=local`, endereços da rede interna, `depends_on` com `service_healthy`; volume somente leitura `./certs/private.pem` só no agendamento e `./certs/public.pem` só no histórico; atualizar o cabeçalho do arquivo — em `docker-compose.yml` · Depende de: T001, T002, T003, T005
 
 ---
 
