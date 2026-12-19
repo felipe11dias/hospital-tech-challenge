@@ -48,7 +48,7 @@ Os três módulos Maven da Sprint 0. Abreviações usadas nas tarefas:
 
 **Purpose**: propriedades, perfis e contêineres que todas as histórias usam (research R10, R15)
 
-- [ ] T001 [P] Configurar o agendamento: `hospital.jwt.chave-privada: ${JWT_PRIVATE_KEY:file:../certs/private.pem}`, `hospital.seguranca.rotas-publicas: []`, `spring.mvc.problemdetails.enabled: true`, springdoc desligado; criar o perfil `local` com as rotas públicas (Actuator `health`, `info`, `prometheus`, Swagger UI e `/v3/api-docs`) e o springdoc ligado — em `AGR/application.yml` e `AGR/application-local.yml` · Depende de: —
+- [X] T001 [P] Configurar o agendamento: `hospital.jwt.chave-privada: ${JWT_PRIVATE_KEY:file:../certs/private.pem}`, `hospital.seguranca.rotas-publicas: []`, `spring.mvc.problemdetails.enabled: true`, springdoc desligado; criar o perfil `local` com as rotas públicas (Actuator `health`, `info`, `prometheus`, Swagger UI e `/v3/api-docs`) e o springdoc ligado — em `AGR/application.yml` e `AGR/application-local.yml` · Depende de: —
 - [ ] T002 [P] Configurar o histórico: `hospital.jwt.chave-publica: ${JWT_PUBLIC_KEY:file:../certs/public.pem}`, `hospital.seguranca.rotas-publicas: []`, `spring.mvc.problemdetails.enabled: true`; perfil `local` com as rotas do Actuator e do GraphiQL e `spring.graphql.graphiql.enabled: true` — em `HIR/application.yml` e `HIR/application-local.yml` · Depende de: —
 - [ ] T003 [P] Criar o perfil `local` das notificações, só com o que o compose precisa — em `NOR/application-local.yml` · Depende de: —
 - [ ] T004 [P] Acrescentar `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY` (caminhos dos arquivos, nunca chaves) — em `.env.example` · Depende de: —

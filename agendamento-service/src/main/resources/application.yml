@@ -31,6 +31,24 @@ spring:
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     publisher-confirm-type: correlated
+  mvc:
+    problemdetails:
+      enabled: true
+
+# Chave privada do JWT RS256 (ADR-007): so o agendamento a recebe, por volume; o servico nao sobe
+# sem ela. A publica e derivada da privada (specs/001-autenticacao/research.md, R3).
+hospital:
+  jwt:
+    chave-privada: ${JWT_PRIVATE_KEY:file:../certs/private.pem}
+  seguranca:
+    # Fora do perfil local, nenhuma rota e publica (constituicao, Principio III).
+    rotas-publicas: []
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 
 management:
   endpoints:
