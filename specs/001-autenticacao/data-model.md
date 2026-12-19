@@ -25,8 +25,10 @@ Garantias que o DBML descreve em nota e a migração escreve:
 | Exclusão | `usuario_perfil` em `CASCADE` com o usuário; perfil e pessoas em `RESTRICT` | `docs/db` |
 | Chave primária | `uuid DEFAULT gen_random_uuid()` (nativo no PostgreSQL 16) | `docs/db` |
 
-A coerência "perfil `ROLE_PACIENTE` exige `paciente_id`" não cabe em `CHECK` (outra tabela): é
-verificada na emissão do token (research R5).
+A coerência entre perfil e vínculo (`ROLE_PACIENTE` exige `paciente_id`, `ROLE_MEDICO` exige
+`medico_id`, `ROLE_ENFERMEIRO` exige `enfermeiro_id`; FR-013) não cabe em `CHECK`, porque o perfil
+está em outra tabela: é verificada na emissão do token, por `Usuario.conferirCadastroDoPerfil()`
+(research R5).
 
 ### Carga de demonstração
 

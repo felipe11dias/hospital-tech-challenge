@@ -158,16 +158,18 @@ infraestrutura e as do histórico, que são onde a segurança do Spring mora.
 | `CompositionConfig` | `main` | `@Bean Clock` (UTC), `@Bean AuthController`, `@Bean ICredencialReader` (`authController::credencialDe`) | adapter, api, persistence, token |
 | `SecurityConfig` | `api.rest.spring.security` | Duas cadeias (R8); `@EnableMethodSecurity`; sem sessão; CSRF desligado | `PasswordEncoder`, `JwtDecoder` por tipo |
 | `SegurancaProperties` | idem | `hospital.seguranca.rotas-publicas` (R10) | — |
-| `ICredencialReader` | idem | interface funcional `Optional<CredencialView> ler(String login)` (R1) | adapter (view) |
+| `ICredencialReader` | idem | interface funcional `Optional<CredencialView> credencialDe(String login)` (R1) | adapter (view) |
 | `CredencialUserDetailsService` | idem | `UserDetailsService` que só chama `ICredencialReader` | — |
 | `RolesClaimAuthoritiesConverter` | idem | claim `roles` → `ROLE_*` (R9) | — |
 | `ProblemDetailAuthenticationEntryPoint` | idem | 401 `ProblemDetail` + `WWW-Authenticate` (Basic ou Bearer, por cadeia) | — |
 | `ProblemDetailAccessDeniedHandler` | idem | 403 `ProblemDetail` | — |
+| `RespostaDeProblema` | idem | monta o `ProblemDetail` e o escreve na resposta, para os dois handlers | — |
 | `Permissoes` | idem | uma expressão `@PreAuthorize` por linha da matriz do agendamento (R11) | — |
 | `AuthRestController` | `api.rest.spring.auth` | `POST /api/v1/auth/token`: lê o login autenticado, chama `AuthController.emitir`, `Cache-Control: no-store` | adapter |
 | `TokenResponse` | idem | `record (token, tipo, expiraEm)` — o contrato HTTP | — |
 | `ProblemDetailAdvice` | `api.rest.spring` | `DadosInconsistentesException` → 500; base para F2 e F3 | domain (exceções) |
 | `OpenApiConfig` | `api.rest.spring` | esquemas `basic` e `bearer` no springdoc | — |
+| `JpaConfig` | `persistence.jpa` | `@EnableJpaRepositories` e `@EntityScan` no pacote: a classe de aplicação fica em `main`, e a varredura automática só olharia ali | — |
 | `UsuarioJpaEntity`, `PerfilJpaEntity` | `persistence.jpa.usuario` | mapeamento de `usuario`, `perfil`, `usuario_perfil` | — |
 | `UsuarioJpaRepository` | idem | `@Query` com `JOIN FETCH` do perfil, por login | — |
 | `UsuarioDataSourceJpa` | idem | `IUsuarioDataSource` sobre o repositório | adapter |
@@ -185,6 +187,8 @@ Security só em `api`, `token`, `crypto` e `main`.
 | Classe | Responsabilidade |
 | --- | --- |
 | `SecurityConfig` | Uma cadeia, Resource Server, `JwtDecoder` com a chave pública (`hospital.jwt.chave-publica`) e validação de `exp` e `iss`; rotas públicas só no perfil `local`; `anyRequest().authenticated()` |
+| `ChavePublicaRsa` | lê a pública X.509 e impede o serviço de subir se ela faltar ou for inválida |
+| `SegurancaProperties`, `RespostaDeProblema` | rotas públicas e escrita do `ProblemDetail`, como no agendamento |
 | `RolesClaimAuthoritiesConverter` | claim `roles` → `ROLE_*` (duplicado do agendamento de propósito: Princípio IV) |
 | `ProblemDetailAuthenticationEntryPoint`, `ProblemDetailAccessDeniedHandler` | 401 e 403 em `ProblemDetail` antes do GraphQL |
 
@@ -226,7 +230,7 @@ Nenhuma classe nova. Entra no compose com o esqueleto da Sprint 0.
 | FR-010 demonstração | carga da `V1`; senhas no README |
 | FR-011 histórico só verifica | `security.SecurityConfig` do histórico + regra `historico_nao_conhece_usuarios` |
 | FR-012 `pacienteId` só do token | garantido aqui pelo claim; aplicado no `HistoricoService` da F5 (constituição, Princípio III) |
-| FR-013 um cadastro por usuário | `ck_usuario_uma_pessoa` e únicos de vínculo; invariante em `Usuario` |
+| FR-013 um cadastro por usuário, do tipo do perfil | `ck_usuario_uma_pessoa` e únicos de vínculo no banco; `Usuario.conferirCadastroDoPerfil()` antes de emitir |
 | FR-014 `uid` = autoria | `uid` = `usuario.id`, o mesmo que F2 e F3 gravam em `registrado_por_usuario_id` |
 
 ## Configuração e ambiente
@@ -262,9 +266,9 @@ Total depois da sprint: **57** (30 + 15 + 12).
 
 | Nível | Onde | Ferramentas | O que prova |
 | --- | --- | --- | --- |
-| Unidade, sem Spring | `domain`, `application`, `adapter` | JUnit, AssertJ, Mockito, `Clock.fixed` | Invariantes do `Usuario`, validade de 1 h, claims por perfil, tradução `ROLE_` |
+| Unidade, sem Spring | `domain`, `application`, `adapter` | JUnit, AssertJ, dublês escritos à mão (lambdas das portas), `Clock.fixed` | Invariantes do `Usuario`, validade de 1 h, claims por perfil, tradução `ROLE_` |
 | Regra de autorização | `infrastructure.api...security` | contexto mínimo com `@EnableMethodSecurity` e um alvo de teste anotado | Matriz do agendamento (CA11–CA13) |
-| Integração HTTP | `agendamento`, `historico` | `@SpringBootTest`, MockMvc, Testcontainers PostgreSQL, par RSA gerado no teste | Emissão, recusas, respostas em `ProblemDetail` |
+| Integração HTTP | `agendamento`, `historico` | `@SpringBootTest` em porta aleatória com o `HttpClient` do JDK (a cadeia de filtros inteira), Testcontainers PostgreSQL, par RSA gerado no teste | Emissão, recusas, respostas em `ProblemDetail` |
 | Banco | `agendamento` | Testcontainers PostgreSQL + Flyway | `V1`, restrições, hashes |
 | Contexto | os três | `@SpringBootTest` com Testcontainers | Cada serviço sobe; o agendamento e o histórico não sobem sem chave |
 | Arquitetura | os três | ArchUnit | 57 regras |
@@ -277,12 +281,12 @@ requisições de teste (research R14).
 
 | Critério | Teste | Classe de teste (camada) |
 | --- | --- | --- |
-| CA1 | `F1_CA1_medicoRecebeTokenComPerfilUidEValidadeDeUmaHora` | `AuthTokenIT` (infra, HTTP) e `EmitirTokenUseCaseTest` (application) |
+| CA1 | `F1_CA1_medicoRecebeTokenComPerfilUidEValidadeDeUmaHora` | `AuthTokenIT` (infra, HTTP); e `F1_CA1_validadeDoTokenEDeUmaHora` em `EmitirTokenUseCaseTest` (application) |
 | CA2 | `F1_CA2_enfermeiroRecebeTokenComPerfilEnfermeiro` | `AuthTokenIT` |
 | CA3 | `F1_CA3_senhaErradaRecebe401SemToken` | `AuthTokenIT` |
 | CA4 | `F1_CA4_usuarioInexistenteRecebeAMesmaRespostaDaSenhaErrada` | `AuthTokenIT` (compara status, cabeçalhos e corpo) |
-| CA5 | `F1_CA5_pacienteRecebeTokenComPacienteId` | `AuthTokenIT` e `TokenGatewayTest` (adapter) |
-| CA6 | `F1_CA6_medicoRecebeTokenSemPacienteId` | `AuthTokenIT` e `TokenGatewayTest` |
+| CA5 | `F1_CA5_pacienteRecebeTokenComPacienteId` | `AuthTokenIT`; e `F1_CA5_tokenDoPacienteTrazPacienteId` em `TokenGatewayTest` (adapter) |
+| CA6 | `F1_CA6_medicoRecebeTokenSemPacienteId` | `AuthTokenIT`; e `F1_CA6_tokenDoMedicoNaoTrazPacienteId` em `TokenGatewayTest` |
 | CA7 | `F1_CA7_semTokenRecebe401` | `ProtecaoDasRotasIT` (agendamento) e `VerificacaoDoTokenIT` (histórico) |
 | CA8 | `F1_CA8_tokenExpiradoRecebe401` | idem |
 | CA9 | `F1_CA9_tokenAdulteradoOuDeOutraChaveRecebe401` | idem |
@@ -290,10 +294,10 @@ requisições de teste (research R14).
 | CA11 | `F1_CA11_pacienteNaoPodeAgendar` | `PermissoesTest` (regra) + `ProblemDetailAccessDeniedHandlerTest` (403, não 401) |
 | CA12 | `F1_CA12_enfermeiroNaoPodeRegistrarAtendimento` | `PermissoesTest` |
 | CA13 | `F1_CA13_medicoPodeRegistrarAtendimento` | `PermissoesTest` |
-| CA14 | `F1_CA14_bancoRecusaSegundoPerfilParaOMesmoUsuario` | `IdentidadeSchemaIT` (persistência) |
+| CA14 | `F1_CA14_bancoRecusaSegundoPerfilParaOMesmoUsuario` | `PerfilUnicoIT` (persistência) |
 
-Além dos critérios, sem código de CA: `Usuario` PACIENTE sem cadastro gera 500
-`dados-inconsistentes`; senha acima de 72 bytes é recusada pelo codificador; todo `senha_hash`
+Além dos critérios, sem código de CA: usuário com cadastro de outro tipo que o do perfil (o
+PACIENTE sem paciente, o MEDICO ligado a um paciente) gera 500 `dados-inconsistentes`; senha acima de 72 bytes é recusada pelo codificador; todo `senha_hash`
 começa com `$2a$` ou `$2b$` (SC-003); `ck_usuario_uma_pessoa` e os únicos de vínculo recusam
 dados inválidos (FR-013); o agendamento não sobe sem a chave privada e o histórico sem a
 pública. As linhas da matriz que dependem de endpoint são repetidas de ponta a ponta nas
@@ -309,8 +313,9 @@ detalham o ADR-002, o ADR-007 e o ADR-013 sem mudá-los.
 No mesmo commit da mudança (definição de pronto, item 3):
 
 - `README.md`: geração do par RSA, usuários e senhas de demonstração, as 57 regras.
-- `docs/DAS/DAS-agendamento.md`, `DAS-historico.md` e `DAS-sistema-distribuido.md`: situação da
-  implementação e contagem de regras.
+- `docs/DAS/DAS-agendamento.md`, `DAS-historico.md`, `DAS-notificacoes.md` e
+  `DAS-sistema-distribuido.md`: situação da implementação e contagem de regras; os rótulos de
+  situação dos diagramas em `docs/c4`.
 - `docs/arquitetura/agendamento-arquitetura-limpa.md` e `historico-camadas.md`: as regras novas.
 - `docs/roadmap.md`: checklist da Sprint 1.
 

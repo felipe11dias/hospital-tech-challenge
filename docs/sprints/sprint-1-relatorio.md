@@ -53,6 +53,8 @@ Feito em 2026-12-19 com o [quickstart](../../specs/001-autenticacao/quickstart.m
 | `mvn verify` passa nos três módulos | `./mvnw -B -ntp verify` com JDK 21, local e no CI | **BUILD SUCCESS** em cada merge |
 | As regras ArchUnit valem | três regras novas, cada uma com a classe que vigia | 57 regras: agendamento 30, histórico 15, notificações 12 |
 | Nenhuma chave no repositório | varredura de segredos do CI e a mesma busca local | nenhum achado (ver 5, cabeçalho PEM) |
+| Nenhuma chave em todo o histórico (SC-004) | `git log --all` atrás de arquivo `.pem` adicionado e de cabeçalho de chave privada seguido de conteúdo | nenhum achado; o CI olha só a árvore atual, então esta conferência é manual |
+| Spec, plano e tarefas coerentes com o código | `/speckit-analyze` na T055 | uma lacuna alta corrigida (ver 5, coerência entre perfil e cadastro) e ajustes de texto no plano |
 | Tudo sobe no compose (RNF2) | seção 2 do ensaio | os três serviços e a infraestrutura de pé; pendência da Sprint 0 resolvida |
 | Sem dado pessoal nos documentos | busca por e-mail e RM nos arquivos alterados | nenhum |
 
@@ -79,9 +81,11 @@ Nenhuma pede ADR novo: todas detalham o ADR-007 e o ADR-013, ou são ajuste de i
 - **Ordem de dois pares de commits.** A T016 (apoio de testes) entrou antes da T015, que a usa; a
   T033 (composição) entrou antes da T031, que liga o `ICredencialReader`. Assim cada commit mantém
   o build verde.
-- **PACIENTE sem cadastro de paciente.** O banco já exige exatamente um vínculo de pessoa, então o
-  caso inconsistente é o PACIENTE vinculado a um médico ou enfermeiro; a regra fica no domínio e
-  responde 500, porque o defeito é do dado, não do pedido.
+- **Coerência entre perfil e cadastro.** O banco já exige exatamente um vínculo de pessoa, mas
+  não enxerga o perfil. A primeira versão conferia só o PACIENTE sem paciente; a análise da T055
+  mostrou que um MEDICO vinculado a um paciente receberia token, contra a FR-013. A conferência
+  passou a valer para os três perfis (`Usuario.conferirCadastroDoPerfil()`), no domínio, e responde
+  500, porque o defeito é do dado, não do pedido.
 
 ## 6. Pendências e riscos
 

@@ -360,9 +360,10 @@ E há um quinto, de natureza diferente: **o DBML não descreve um banco de docum
 tipos das duas coleções de notificação, no diagrama, são aproximações; o `$jsonSchema`, os
 índices e as convenções de `_id` estão em [`notificacao-mongodb.md`](notificacao-mongodb.md).
 
-Também não cabe, e vive na aplicação: a coerência entre perfil e vínculo ("usuário
-`ROLE_PACIENTE` precisa de `paciente_id`"). Um `CHECK` não enxerga outra tabela, e a F1 já
-define esse caso como erro de dados inconsistentes na emissão do token — verificação de
+Também não cabe, e vive na aplicação: a coerência entre perfil e vínculo (`ROLE_PACIENTE`
+precisa de `paciente_id`, `ROLE_MEDICO` de `medico_id`, `ROLE_ENFERMEIRO` de `enfermeiro_id`).
+Um `CHECK` não enxerga outra tabela, e a F1 trata a incoerência como erro de dados
+inconsistentes na emissão do token (`Usuario.conferirCadastroDoPerfil()`) — verificação de
 serviço, não de schema. Um trigger faria o banco cuidar disso, ao custo de uma regra de negócio
 escondida fora do código; foi recusado.
 
