@@ -145,7 +145,7 @@ válido passa (research R12)
 - [X] T043 [P] [US3] Apoio de teste do histórico: par RSA gerado na hora, chave pública por `@DynamicPropertySource` e fábrica dos mesmos claims do contrato (research R16) — em `HIT/support/ChavesDeTeste.java` e `HIT/support/TokensDeTeste.java` · Depende de: —
 - [X] T044 [US3] Regra ArchUnit `historico_nao_conhece_usuarios` (research R17) — em `HIT/architecture/ArchitectureTest.java` · Depende de: T042
 - [X] T045 [US3] Teste de contexto do histórico com Testcontainers PostgreSQL e a chave de teste; e teste de que o contexto não sobe sem a chave pública — em `HIT/HistoricoServiceApplicationIT.java` e `HIT/ContextoSemChavePublicaIT.java` · Depende de: T042, T043
-- [ ] T046 [US3] Testes da verificação em `POST /graphql` — **CA7** `F1_CA7_semTokenRecebe401`, **CA8** `F1_CA8_tokenExpiradoRecebe401`, **CA9** `F1_CA9_tokenAdulteradoOuDeOutraChaveRecebe401`, **CA10** `F1_CA10_historicoAceitaTokenValidoSemCadastroDeUsuarios` (nem 401 nem 403, e nenhum bean `UserDetailsService` no contexto) — em `HIT/security/VerificacaoDoTokenIT.java` · Depende de: T042, T043, T045
+- [X] T046 [US3] Testes da verificação em `POST /graphql` — **CA7** `F1_CA7_semTokenRecebe401`, **CA8** `F1_CA8_tokenExpiradoRecebe401`, **CA9** `F1_CA9_tokenAdulteradoOuDeOutraChaveRecebe401`, **CA10** `F1_CA10_historicoAceitaTokenValidoSemCadastroDeUsuarios` (nem 401 nem 403, e nenhum bean `UserDetailsService` no contexto) — em `HIT/security/VerificacaoDoTokenIT.java` · Depende de: T042, T043, T045
 
 **Checkpoint**: os dois serviços com API exigem token válido
 
