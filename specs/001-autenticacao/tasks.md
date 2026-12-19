@@ -77,7 +77,7 @@ Os três módulos Maven da Sprint 0. Abreviações usadas nas tarefas:
 - [X] T018 Criar `SecurityConfig` com a cadeia JWT (`@Order(2)`): rotas públicas da propriedade, `anyRequest().authenticated()`, Resource Server com o `JwtDecoder` e o conversor, sem sessão, sem CSRF, `@EnableMethodSecurity` — em `AG/infrastructure/api/rest/spring/security/SecurityConfig.java` · Depende de: T014, T017
 - [X] T019 [P] Criar `ProblemDetailAdvice` (`@RestControllerAdvice`, base dos erros REST) e `OpenApiConfig` (esquemas `basic` e `bearer`) — em `AG/infrastructure/api/rest/spring/ProblemDetailAdvice.java` e `AG/infrastructure/api/rest/spring/OpenApiConfig.java` · Depende de: —
 - [X] T020 Teste de contexto do agendamento com Testcontainers PostgreSQL e a chave de teste; e teste de que o contexto não sobe sem a chave privada (edge case) — em `AGT/AgendamentoServiceApplicationIT.java` e `AGT/ContextoSemChavePrivadaIT.java` · Depende de: T007, T016, T018
-- [ ] T021 [P] Teste de contexto das notificações com Testcontainers MongoDB — em `NOT/NotificacaoServiceApplicationIT.java` · Depende de: T003
+- [X] T021 [P] Teste de contexto das notificações com Testcontainers MongoDB — em `NOT/NotificacaoServiceApplicationIT.java` · Depende de: T003
 
 **Checkpoint**: banco, domínio, chaves e cadeia JWT prontos; `mvn verify` verde
 
