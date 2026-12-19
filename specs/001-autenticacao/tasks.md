@@ -178,7 +178,7 @@ repetidas de ponta a ponta com F2 (Sprint 2) e F3
 
 - [X] T052 Ensaiar o quickstart no compose: gerar o par RSA, `docker compose up --build`, seguir as seções 2 a 6 e registrar o resultado (pendência da Sprint 0) — em `docs/sprints/sprint-1-relatorio.md` · Depende de: T006, T035, T040, T046
 - [X] T053 [P] Atualizar a situação da implementação e a contagem de regras (57) — em `docs/DAS/DAS-agendamento.md`, `docs/DAS/DAS-historico.md`, `docs/DAS/DAS-sistema-distribuido.md`, `docs/arquitetura/agendamento-arquitetura-limpa.md` e `docs/arquitetura/historico-camadas.md` · Depende de: T034, T044, T048
-- [ ] T054 [P] Marcar o checklist da Sprint 1 e a contagem de regras no RNF7 — em `docs/roadmap.md` · Depende de: T052
+- [X] T054 [P] Marcar o checklist da Sprint 1 e a contagem de regras no RNF7 — em `docs/roadmap.md` · Depende de: T052
 - [ ] T055 Rodar `/speckit-analyze` sobre spec, plan e tasks da F1 e corrigir as divergências encontradas — em `specs/001-autenticacao/` · Depende de: T051, T052
 - [ ] T056 Atualizar o README: geração do par RSA, usuários e senhas de demonstração (research R14), `POST /api/v1/auth/token` com exemplo, as 57 regras e o estado da Sprint 1; se a implementação tiver tomado decisão nova, registrar o ADR em `docs/adr/` — em `README.md` · Depende de: T052, T053, T055
 
