@@ -165,7 +165,7 @@ recusada pelo banco
 - [X] T048 [US4] Regra ArchUnit `pre_authorize_so_nos_rest_controllers` — em `AGT/architecture/InfrastructureModulesTest.java` · Depende de: T034, T047
 - [X] T049 [US4] Testes da regra de autorização, num contexto mínimo com `@EnableMethodSecurity` e um alvo de teste anotado com as constantes, chamado com cada perfil — **CA11** `F1_CA11_pacienteNaoPodeAgendar`, **CA12** `F1_CA12_enfermeiroNaoPodeRegistrarAtendimento`, **CA13** `F1_CA13_medicoPodeRegistrarAtendimento` — em `AGT/infrastructure/api/rest/spring/security/PermissoesTest.java` · Depende de: T047
 - [X] T050 [P] [US4] Teste de que o acesso negado sai como 403 `ProblemDetail`, e não 401 (complemento de CA11 e CA12) — em `AGT/infrastructure/api/rest/spring/security/ProblemDetailAccessDeniedHandlerTest.java` · Depende de: T017
-- [ ] T051 [P] [US4] Teste do perfil único no banco (`usuario_perfil.usuario_id`, data-model.md) — **CA14** `F1_CA14_bancoRecusaSegundoPerfilParaOMesmoUsuario` — em `AGT/infrastructure/persistence/jpa/usuario/PerfilUnicoIT.java` · Depende de: T007
+- [X] T051 [P] [US4] Teste do perfil único no banco (`usuario_perfil.usuario_id`, data-model.md) — **CA14** `F1_CA14_bancoRecusaSegundoPerfilParaOMesmoUsuario` — em `AGT/infrastructure/persistence/jpa/usuario/PerfilUnicoIT.java` · Depende de: T007
 
 **Checkpoint**: CA1 a CA14 com teste; as linhas da matriz que dependem de endpoint são
 repetidas de ponta a ponta com F2 (Sprint 2) e F3
