@@ -139,6 +139,10 @@ Postman, prevista para a Sprint 6, foi antecipada.
 | `GET` na rota do token | 403 `acesso-negado`, "O seu perfil não permite esta operação" | 405 `metodo-nao-permitido`, `Allow: POST` | `AuthTokenIT.outroMetodoNaRotaDoTokenRecebe405ComAllowPost` |
 | Rota inexistente com token válido | 404 com "No static resource …", sem `type` | 404 `nao-encontrado`, em português | `AgendamentoServiceApplicationIT.aceitaTokenValidoERespondeRotaInexistenteComProblemDetail` |
 | Rotas abertas no perfil `local` | sem teste | provadas nos três serviços | `RotasPublicasDoPerfilLocalIT` (agendamento e histórico), `ActuatorDoPerfilLocalIT` (notificações) |
+| Teste do health dependia do ambiente | o teste novo do perfil `local` esperava `UP`, que só sai com o RabbitMQ de pé; passou na máquina com o compose ligado e falhou no CI | prova que o health abre sem token e que `/actuator/health/db` está `UP`; o build passa com o compose parado | o mesmo `RotasPublicasDoPerfilLocalIT`, nos dois serviços |
+
+Desde então, o build local que fecha a sprint roda com o compose parado, como no CI, para não
+confundir o ambiente da máquina com o do teste.
 
 A falta de teste para situações como essas, que nenhum critério de aceite enumera, levou ao
 [ADR-016](../adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md). Manter a collection
