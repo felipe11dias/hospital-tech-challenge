@@ -59,7 +59,8 @@ Ordem canônica do fluxo, fixada na constituição:
 | Prompt | Comando | Saída |
 | --- | --- | --- |
 | [P7](#p7--f1-autenticação-plano) | `/speckit-plan` | [`plan.md`](../../specs/001-autenticacao/plan.md), `research.md`, `data-model.md`, `contracts/`, `quickstart.md` — executado em 2026-12-19 |
-| — | `/speckit-tasks` | `specs/001-autenticacao/tasks.md` — **próximo passo** |
+| — | `/speckit-tasks` | [`tasks.md`](../../specs/001-autenticacao/tasks.md), 56 tarefas — executado em 2026-12-19 |
+| — | `/speckit-implement` | código e testes da F1, um commit por tarefa — **próximo passo** |
 
 ---
 
