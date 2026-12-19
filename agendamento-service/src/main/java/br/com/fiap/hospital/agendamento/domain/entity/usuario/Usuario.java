@@ -1,0 +1,106 @@
+package br.com.fiap.hospital.agendamento.domain.entity.usuario;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/**
+ * Quem acessa o sistema: login, hash da senha, um único perfil e o vínculo com exatamente um
+ * cadastro de pessoa (F1 FR-001, FR-013; ADR-013). O nome exibido vem do cadastro, não daqui.
+ *
+ * <p>O usuário nasce por migração, nunca pela API (F1, fora do escopo): por isso a única fábrica
+ * é {@link #reconstituir}, que recusa um estado que o banco não deveria ter guardado.
+ */
+public final class Usuario {
+
+    static final int TAMANHO_MAXIMO_DO_LOGIN = 60;
+
+    private final UUID id;
+    private final String login;
+    private final String senhaHash;
+    private final Perfil perfil;
+    private final UUID pacienteId;
+    private final UUID medicoId;
+    private final UUID enfermeiroId;
+
+    private Usuario(UUID id, String login, String senhaHash, Perfil perfil,
+                    UUID pacienteId, UUID medicoId, UUID enfermeiroId) {
+        this.id = id;
+        this.login = login;
+        this.senhaHash = senhaHash;
+        this.perfil = perfil;
+        this.pacienteId = pacienteId;
+        this.medicoId = medicoId;
+        this.enfermeiroId = enfermeiroId;
+    }
+
+    /**
+     * Recria um usuário já gravado, conferindo as invariantes que valem sempre.
+     *
+     * @throws IllegalArgumentException se o login for vazio ou maior que 60 caracteres, se faltar
+     *         identificação, hash ou perfil, ou se o usuário não tiver exatamente um vínculo de pessoa
+     */
+    public static Usuario reconstituir(UUID id, String login, String senhaHash, Perfil perfil,
+                                       UUID pacienteId, UUID medicoId, UUID enfermeiroId) {
+        Objects.requireNonNull(id, "O usuário precisa de identificação.");
+        if (login == null || login.isBlank()) {
+            throw new IllegalArgumentException("O login do usuário é obrigatório.");
+        }
+        if (login.length() > TAMANHO_MAXIMO_DO_LOGIN) {
+            throw new IllegalArgumentException("O login do usuário tem no máximo 60 caracteres.");
+        }
+        if (senhaHash == null || senhaHash.isBlank()) {
+            throw new IllegalArgumentException("O usuário precisa do hash da senha.");
+        }
+        Objects.requireNonNull(perfil, "O usuário precisa de um perfil.");
+        long vinculos = Stream.of(pacienteId, medicoId, enfermeiroId).filter(Objects::nonNull).count();
+        if (vinculos != 1) {
+            throw new IllegalArgumentException("O usuário precisa estar vinculado a exatamente um cadastro de pessoa.");
+        }
+        return new Usuario(id, login, senhaHash, perfil, pacienteId, medicoId, enfermeiroId);
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String login() {
+        return login;
+    }
+
+    public String senhaHash() {
+        return senhaHash;
+    }
+
+    public Perfil perfil() {
+        return perfil;
+    }
+
+    public Optional<UUID> pacienteId() {
+        return Optional.ofNullable(pacienteId);
+    }
+
+    public Optional<UUID> medicoId() {
+        return Optional.ofNullable(medicoId);
+    }
+
+    public Optional<UUID> enfermeiroId() {
+        return Optional.ofNullable(enfermeiroId);
+    }
+
+    @Override
+    public boolean equals(Object outro) {
+        return outro instanceof Usuario usuario && id.equals(usuario.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "Usuario[id=" + id + ", login=" + login + ", perfil=" + perfil + "]";
+    }
+}
