@@ -92,7 +92,7 @@ perfil e o `uid`; senha errada e usuário inexistente recebem a mesma resposta 4
 
 ### Implementation for User Story 1
 
-- [ ] T022 [P] [US1] Criar as portas `IUsuarioGateway` e `ITokenGateway` e os records `CredencialDTO` e `TokenEmitidoDTO` (data-model.md, "application") — em `AG/application/gateway/` e `AG/application/dto/` · Depende de: T009
+- [X] T022 [P] [US1] Criar as portas `IUsuarioGateway` e `ITokenGateway` e os records `CredencialDTO` e `TokenEmitidoDTO` (data-model.md, "application") — em `AG/application/gateway/` e `AG/application/dto/` · Depende de: T009
 - [ ] T023 [US1] Criar `CarregarCredencialUseCase` (`run(login)` → `Optional<CredencialDTO>`) e `EmitirTokenUseCase` (`run(login)` → `TokenEmitidoDTO`, `Clock`, validade de 1 h, research R4) — em `AG/application/usecase/auth/` · Depende de: T022
 - [ ] T024 [US1] Teste de unidade com `Clock.fixed` e gateways simulados: `expiraEm = emitidoEm + 1 h`; usuário inexistente não emite — **CA1** · teste `F1_CA1_validadeDoTokenEDeUmaHora` em `AGT/application/usecase/auth/EmitirTokenUseCaseTest.java`, e `CarregarCredencialUseCaseTest.java` no mesmo pacote · Depende de: T023
 - [ ] T025 [P] [US1] Criar as fronteiras do adapter: `IUsuarioDataSource`, `UsuarioData`, `ITokenEncoder`, `TokenData`, `CredencialView`, `TokenView` (data-model.md, "adapter"; `UsuarioData.perfil` com prefixo `ROLE_`) — em `AG/adapter/datasource/`, `AG/adapter/datasource/data/`, `AG/adapter/service/`, `AG/adapter/service/data/` e `AG/adapter/presenter/view/` · Depende de: —
