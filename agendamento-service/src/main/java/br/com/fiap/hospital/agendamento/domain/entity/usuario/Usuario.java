@@ -92,6 +92,25 @@ public final class Usuario {
     }
 
     /**
+     * Confere que o usuário está vinculado a um cadastro do tipo do seu perfil: o PACIENTE a um
+     * paciente, o MEDICO a um médico, o ENFERMEIRO a um enfermeiro (F1 FR-013; research R5). O
+     * banco garante um vínculo só, mas não enxerga o perfil, que está em outra tabela.
+     *
+     * @throws DadosInconsistentesException se o vínculo não for do tipo do perfil
+     */
+    public void conferirCadastroDoPerfil() {
+        UUID cadastro = switch (perfil) {
+            case PACIENTE -> pacienteId;
+            case MEDICO -> medicoId;
+            case ENFERMEIRO -> enfermeiroId;
+        };
+        if (cadastro == null) {
+            throw new DadosInconsistentesException("O usuário " + id + " tem o perfil " + perfil
+                    + " e não está vinculado a um cadastro desse tipo.");
+        }
+    }
+
+    /**
      * O cadastro de paciente a que o token do usuário se refere (F1 FR-005; research R5): o
      * {@code pacienteId} para o perfil PACIENTE, vazio para os demais.
      *

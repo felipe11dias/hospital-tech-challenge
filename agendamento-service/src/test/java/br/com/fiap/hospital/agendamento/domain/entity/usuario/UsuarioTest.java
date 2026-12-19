@@ -112,6 +112,38 @@ class UsuarioTest {
     }
 
     @Test
+    void cadastroDoTipoDoPerfilPassaNaConferencia() {
+        UUID enfermeiro = UUID.fromString("c1000000-0000-4000-8000-000000000001");
+
+        Usuario.reconstituir(ID, "dr.house", HASH, Perfil.MEDICO, null, MEDICO, null).conferirCadastroDoPerfil();
+        Usuario.reconstituir(ID, "enf.ana", HASH, Perfil.ENFERMEIRO, null, null, enfermeiro).conferirCadastroDoPerfil();
+        Usuario.reconstituir(ID, "paciente.maria", HASH, Perfil.PACIENTE, PACIENTE, null, null).conferirCadastroDoPerfil();
+    }
+
+    @Test
+    void medicoVinculadoAUmPacienteEDadoInconsistente() {
+        Usuario inconsistente = Usuario.reconstituir(ID, "medico.errado", HASH, Perfil.MEDICO, PACIENTE, null, null);
+
+        assertThatThrownBy(inconsistente::conferirCadastroDoPerfil)
+                .isInstanceOf(DadosInconsistentesException.class)
+                .hasMessageContaining("MEDICO");
+    }
+
+    @Test
+    void enfermeiroVinculadoAUmMedicoEDadoInconsistente() {
+        Usuario inconsistente = Usuario.reconstituir(ID, "enfermeiro.errado", HASH, Perfil.ENFERMEIRO, null, MEDICO, null);
+
+        assertThatThrownBy(inconsistente::conferirCadastroDoPerfil).isInstanceOf(DadosInconsistentesException.class);
+    }
+
+    @Test
+    void pacienteVinculadoAUmMedicoFalhaNaConferencia() {
+        Usuario inconsistente = Usuario.reconstituir(ID, "paciente.errado", HASH, Perfil.PACIENTE, null, MEDICO, null);
+
+        assertThatThrownBy(inconsistente::conferirCadastroDoPerfil).isInstanceOf(DadosInconsistentesException.class);
+    }
+
+    @Test
     void igualdadePelaIdentificacao() {
         Usuario um = Usuario.reconstituir(ID, "dr.house", HASH, Perfil.MEDICO, null, MEDICO, null);
         Usuario outro = Usuario.reconstituir(ID, "outro.login", HASH, Perfil.MEDICO, null, MEDICO, null);

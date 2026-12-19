@@ -61,6 +61,18 @@ class EmitirTokenUseCaseTest {
         assertThat(tokens.chamadas).isEmpty();
     }
 
+    @Test
+    void medicoVinculadoAUmPacienteNaoRecebeToken() {
+        Usuario inconsistente = Usuario.reconstituir(UUID.fromString("d1000000-0000-4000-8000-000000000008"),
+                "medico.errado", "$2a$10$hash", Perfil.MEDICO,
+                UUID.fromString("a1000000-0000-4000-8000-000000000001"), null, null);
+
+        assertThatThrownBy(() -> EmitirTokenUseCase.create(login -> Optional.of(inconsistente), tokens, relogio)
+                .run("medico.errado"))
+                .isInstanceOf(DadosInconsistentesException.class);
+        assertThat(tokens.chamadas).isEmpty();
+    }
+
     private record Chamada(Usuario usuario, Instant emitidoEm, Instant expiraEm) {
     }
 
