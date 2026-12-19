@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import br.com.fiap.hospital.agendamento.domain.exception.DadosInconsistentesException;
+
 /** Invariantes do usuário, sem Spring (F1 FR-001, FR-013). */
 class UsuarioTest {
 
@@ -77,6 +79,36 @@ class UsuarioTest {
         assertThatThrownBy(() -> Usuario.reconstituir(ID, "dr.house", HASH, Perfil.MEDICO, PACIENTE, MEDICO, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("exatamente um cadastro");
+    }
+
+    @Test
+    void identificacaoDePacienteDoPacienteEOSeuCadastro() {
+        Usuario paciente = Usuario.reconstituir(ID, "paciente.maria", HASH, Perfil.PACIENTE, PACIENTE, null, null);
+
+        assertThat(paciente.identificacaoDePaciente()).contains(PACIENTE);
+    }
+
+    @Test
+    void identificacaoDePacienteDoMedicoEVazia() {
+        assertThat(Usuario.reconstituir(ID, "dr.house", HASH, Perfil.MEDICO, null, MEDICO, null)
+                .identificacaoDePaciente()).isEmpty();
+    }
+
+    @Test
+    void identificacaoDePacienteDoEnfermeiroEVazia() {
+        UUID enfermeiro = UUID.fromString("c1000000-0000-4000-8000-000000000001");
+
+        assertThat(Usuario.reconstituir(ID, "enf.ana", HASH, Perfil.ENFERMEIRO, null, null, enfermeiro)
+                .identificacaoDePaciente()).isEmpty();
+    }
+
+    @Test
+    void pacienteSemCadastroDePacienteEDadoInconsistente() {
+        Usuario inconsistente = Usuario.reconstituir(ID, "paciente.sem.cadastro", HASH, Perfil.PACIENTE, null, MEDICO, null);
+
+        assertThatThrownBy(inconsistente::identificacaoDePaciente)
+                .isInstanceOf(DadosInconsistentesException.class)
+                .hasMessageContaining(ID.toString());
     }
 
     @Test

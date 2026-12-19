@@ -10,13 +10,16 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 import br.com.fiap.hospital.agendamento.application.dto.TokenEmitidoDTO;
 import br.com.fiap.hospital.agendamento.application.gateway.ITokenGateway;
 import br.com.fiap.hospital.agendamento.application.gateway.IUsuarioGateway;
+import br.com.fiap.hospital.agendamento.domain.entity.usuario.Perfil;
 import br.com.fiap.hospital.agendamento.domain.entity.usuario.Usuario;
+import br.com.fiap.hospital.agendamento.domain.exception.DadosInconsistentesException;
 
 /** Emissão do token sem Spring, com relógio fixo e gateways simulados (F1 CA1; research R4). */
 class EmitirTokenUseCaseTest {
@@ -43,6 +46,18 @@ class EmitirTokenUseCaseTest {
         assertThatThrownBy(() -> EmitirTokenUseCase.create(ninguem, tokens, relogio).run("fantasma"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("fantasma");
+        assertThat(tokens.chamadas).isEmpty();
+    }
+
+    @Test
+    void pacienteSemCadastroDePacienteNaoRecebeToken() {
+        Usuario inconsistente = Usuario.reconstituir(UUID.fromString("d1000000-0000-4000-8000-000000000009"),
+                "paciente.sem.cadastro", "$2a$10$hash", Perfil.PACIENTE,
+                null, UUID.fromString("b1000000-0000-4000-8000-000000000009"), null);
+
+        assertThatThrownBy(() -> EmitirTokenUseCase.create(login -> Optional.of(inconsistente), tokens, relogio)
+                .run("paciente.sem.cadastro"))
+                .isInstanceOf(DadosInconsistentesException.class);
         assertThat(tokens.chamadas).isEmpty();
     }
 

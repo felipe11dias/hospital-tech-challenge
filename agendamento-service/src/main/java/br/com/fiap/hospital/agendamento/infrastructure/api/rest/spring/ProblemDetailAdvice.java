@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import br.com.fiap.hospital.agendamento.domain.exception.DadosInconsistentesException;
+
 /**
  * Base dos erros REST do agendamento: tudo sai em {@code ProblemDetail} (RFC 9457), nunca com
  * rastro de pilha (constituição, Princípio VI; research R7).
@@ -33,13 +35,25 @@ public class ProblemDetailAdvice extends ResponseEntityExceptionHandler {
         throw excecao;
     }
 
+    /** Defeito de dado do servidor, não do pedido: 500, sem detalhe interno (research R5). */
+    @ExceptionHandler(DadosInconsistentesException.class)
+    ProblemDetail dadosInconsistentes(DadosInconsistentesException excecao) {
+        LOG.error("Dados inconsistentes: {}", excecao.getMessage());
+        return problema(HttpStatus.INTERNAL_SERVER_ERROR, "dados-inconsistentes", "Dados inconsistentes",
+                "O cadastro deste usuário está incompleto. Procure o administrador.");
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail erroInesperado(Exception excecao) {
         LOG.error("Erro inesperado na API", excecao);
-        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+        return problema(HttpStatus.INTERNAL_SERVER_ERROR, "erro-interno", "Erro interno",
                 "Ocorreu um erro inesperado. Tente de novo mais tarde.");
-        problema.setType(URI.create(PREFIXO_DO_TIPO + "erro-interno"));
-        problema.setTitle("Erro interno");
+    }
+
+    private static ProblemDetail problema(HttpStatus status, String tipo, String titulo, String detalhe) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(status, detalhe);
+        problema.setType(URI.create(PREFIXO_DO_TIPO + tipo));
+        problema.setTitle(titulo);
         return problema;
     }
 }

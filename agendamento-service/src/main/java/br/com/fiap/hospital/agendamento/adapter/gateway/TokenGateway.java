@@ -3,6 +3,7 @@ package br.com.fiap.hospital.agendamento.adapter.gateway;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 import br.com.fiap.hospital.agendamento.adapter.service.ITokenEncoder;
 import br.com.fiap.hospital.agendamento.adapter.service.data.TokenData;
@@ -12,7 +13,8 @@ import br.com.fiap.hospital.agendamento.domain.entity.usuario.Usuario;
 /**
  * Traduz o usuário para os claims do contrato (specs/001-autenticacao/contracts/jwt-claims.md):
  * {@code sub} é o login, {@code uid} a identificação e {@code roles} o perfil sem o prefixo
- * {@code ROLE_} (ADR-007; research R9). A assinatura é do {@link ITokenEncoder}.
+ * {@code ROLE_} (ADR-007; research R9). O {@code pacienteId} só vai no token do PACIENTE
+ * (FR-005, CA5, CA6). A assinatura é do {@link ITokenEncoder}.
  */
 public final class TokenGateway implements ITokenGateway {
 
@@ -35,7 +37,7 @@ public final class TokenGateway implements ITokenGateway {
                 usuario.login(),
                 usuario.id().toString(),
                 List.of(usuario.perfil().name()),
-                null,
+                usuario.identificacaoDePaciente().map(UUID::toString).orElse(null),
                 EMISSOR,
                 emitidoEm,
                 expiraEm));
