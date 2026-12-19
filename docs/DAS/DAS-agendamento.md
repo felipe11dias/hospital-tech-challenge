@@ -8,10 +8,10 @@ o resto do sistema sem nunca perder um anúncio.
 | Campo | Valor |
 |---|---|
 | **Autor** | Felipe Dias Mac Dowell |
-| **Versão** | 1.0 — aprovado para a Sprint 1, 18/12/2026 |
+| **Versão** | 1.1 — situação ao fim da Sprint 1, 19/12/2026 |
 | **Sistema** | `agendamento-service`, um dos três serviços do [sistema hospitalar](DAS-sistema-distribuido.md) |
 | **Escopo** | Autenticação e emissão do token, agendamento, remarcação, cancelamento, registro do atendimento, a API REST, o banco do serviço e a caixa de saída que alimenta o Kafka e o RabbitMQ. O que os consumidores fazem com o anúncio está nos DAS do [histórico](DAS-historico.md) e das [notificações](DAS-notificacoes.md). |
-| **Situação** | Em construção — módulo, pacotes e regras ArchUnit existem (Sprint 0); identidade e token na Sprint 1, consultas e caixa de saída na Sprint 2. |
+| **Situação** | Em construção — identidade, emissão do token e proteção da API existem (Sprint 1, F1); consultas e caixa de saída na Sprint 2. |
 
 **Legenda da situação.** O documento usa só dois status, nas tabelas e nos diagramas:
 
@@ -29,7 +29,7 @@ Quando algo já existe mas vai ganhar uma parte nova, a situação mostra os doi
 | Arquitetura | Arquitetura Limpa em quatro anéis; Spring só em `infrastructure`; composição em `CompositionConfig` ([ADR-002](../adr/ADR-002-arquitetura-limpa-no-agendamento.md)). |
 | API | REST `/api/v1`, edição com `ETag`/`If-Match` (412 e 428), erros em `ProblemDetail`, OpenAPI ([ADR-005](../adr/ADR-005-rest-no-agendamento-graphql-no-historico.md)). |
 | Garantia central | Fato e anúncio na mesma transação; publicação após o commit; uma entrega por canal com varredura a cada 5 s ([ADR-009](../adr/ADR-009-caixa-de-saida-e-publicacao-apos-o-commit.md)). |
-| Prova em build | 28 regras ArchUnit: 15 de anéis e nomes (`ArchitectureTest`), 13 de módulos da infraestrutura (`InfrastructureModulesTest`). |
+| Prova em build | 30 regras ArchUnit: 15 de anéis e nomes (`ArchitectureTest`), 15 de módulos da infraestrutura (`InfrastructureModulesTest`); testes `F1_CA1` a `F1_CA14`. |
 | Em aberto | Tempo de resposta e volume: a definir com stakeholders. |
 
 ## Sumário
@@ -167,19 +167,20 @@ interface declarada numa camada mais interna. Toda dependência de código apont
 
 | Componente | Camada | Papel | Situação |
 |---|---|---|---|
-| `Consulta`, `Atendimento`, pessoas, value objects, exceções | domain | Invariantes e transições, sem framework. | 🔵 planejado |
-| Casos de uso (`Agendar`, `Buscar`, `Remarcar`, `Cancelar`, `RegistrarAtendimento`, `CarregarCredencial`, `EmitirToken`) | application | Um por intenção do usuário; fábrica `create(...)` e método `run(dto)`. | 🔵 planejado |
+| `Usuario`, `Perfil`, `DadosInconsistentesException` | domain | Invariantes do usuário e a identificação de paciente do token, sem framework. | 🟢 existe |
+| `Consulta`, `Atendimento`, pessoas, value objects, demais exceções | domain | Invariantes e transições, sem framework. | 🔵 planejado |
+| Casos de uso (`CarregarCredencial`, `EmitirToken`; `Agendar`, `Buscar`, `Remarcar`, `Cancelar`, `RegistrarAtendimento`) | application | Um por intenção do usuário; fábrica `create(...)` e método `run(dto)`. | 🟢 existe: os dois de autenticação · 🔵 planejado: os de consulta |
 | `AgendaLivrePolicy` | application | RN2 pela porta, antes de gravar. | 🔵 planejado |
-| Portas (`IConsultaGateway`, `IAnuncioGateway`, `IUnitOfWork`, `ITokenGateway`, `IPasswordEncoder`…) | application | O que o núcleo precisa do mundo de fora. | 🔵 planejado |
-| `ConsultaController`, `AuthController` | adapter | Montam gateways e casos de uso; pedem a publicação depois do commit. | 🔵 planejado |
-| Gateways e data sources | adapter | Entidade ↔ registro `*Data`. | 🔵 planejado |
-| `ConsultaPresenter` | adapter | Entidade → `*View`. | 🔵 planejado |
-| `*RestController`, `ProblemDetail`, springdoc | infrastructure | HTTP, `@PreAuthorize`, `ETag`/`If-Match`, erros RFC 9457. | 🔵 planejado |
-| Segurança e token | infrastructure | Basic só em `/auth/token`, Resource Server no resto, `JwtTokenEncoder` (Nimbus, RS256), BCrypt. | 🔵 planejado |
-| `persistence/jpa` | infrastructure | `*JpaEntity`, `*DataSourceJpa`, `TransactionalUnitOfWork`. | 🔵 planejado |
+| Portas (`IUsuarioGateway`, `ITokenGateway`; `IConsultaGateway`, `IAnuncioGateway`, `IUnitOfWork`…) | application | O que o núcleo precisa do mundo de fora. Sem `IPasswordEncoder`: nenhum caso de uso cifra senha na F1 ([research R2](../../specs/001-autenticacao/research.md#r2--quem-confere-a-senha)). | 🟢 existe: as de identidade e token · 🔵 planejado: as de consulta e anúncio |
+| `AuthController`, `ConsultaController` | adapter | Montam gateways e casos de uso; pedem a publicação depois do commit. | 🟢 existe: `AuthController` · 🔵 planejado: `ConsultaController` |
+| Gateways e data sources | adapter | Entidade ↔ registro `*Data`; `UsuarioGateway` e `TokenGateway` traduzem o prefixo `ROLE_`. | 🟢 existe: usuário e token · 🔵 planejado: consulta e anúncio |
+| `AuthPresenter`, `ConsultaPresenter` | adapter | Saída do caso de uso → `*View`. | 🟢 existe: `AuthPresenter` · 🔵 planejado: `ConsultaPresenter` |
+| `*RestController`, `ProblemDetail`, springdoc | infrastructure | HTTP, `@PreAuthorize` com as constantes de `Permissoes`, `ETag`/`If-Match`, erros RFC 9457. | 🟢 existe: `AuthRestController`, `ProblemDetailAdvice`, `OpenApiConfig` · 🔵 planejado: `ConsultaRestController` |
+| Segurança e token | infrastructure | Basic só em `/auth/token`, Resource Server no resto, `JwtTokenEncoder` (Nimbus, RS256), BCrypt. | 🟢 existe |
+| `persistence/jpa` | infrastructure | `*JpaEntity`, `*DataSourceJpa`, `TransactionalUnitOfWork`. | 🟢 existe: usuário e perfil · 🔵 planejado: consulta, anúncio e unidade de trabalho |
 | `messaging/kafka` | infrastructure | `AnuncioPublisherKafka` e varredura do canal KAFKA. | 🔵 planejado |
 | `messaging/rabbitmq` | infrastructure | `AnuncioPublisherRabbit` e varredura do canal RABBITMQ. | 🔵 planejado |
-| `CompositionConfig` | infrastructure | Raiz de composição: o único ponto que conhece todas as implementações. | 🔵 planejado |
+| `CompositionConfig` | infrastructure | Raiz de composição: o único ponto que conhece todas as implementações. | 🟢 existe · 🔵 planejado: os beans de consulta |
 
 A troca de RabbitMQ por dois canais só mexeu na camada de fora: o caso de uso continua chamando
 `IAnuncioGateway.registrar(...)` e não sabe que existem brokers
@@ -188,7 +189,7 @@ A troca de RabbitMQ por dois canais só mexeu na camada de fora: o caso de uso c
 ### 2.3 API REST
 
 Contrato completo, com exemplos de corpo e de erro, no [roadmap](../roadmap.md#rest-do-agendamento).
-Documentação interativa pelo springdoc (Swagger UI) a partir da Sprint 2.
+Documentação interativa pelo springdoc (Swagger UI) só no perfil `local`, com os esquemas `basic` e `bearer` desde a Sprint 1; as rotas de consulta entram na Sprint 2.
 
 | Método e rota | Operação | Perfis | Sucesso |
 |---|---|---|---|
@@ -384,18 +385,20 @@ _Figura 5 — Tabelas do agendamento, com a caixa de saída à direita. Fonte: [
 | Modelo de dados com a caixa de saída por canal | `docs/db/v1`, `v2` | 🟢 existe |
 | Módulo com as dependências (web, JPA, Flyway, Security, Kafka, RabbitMQ, springdoc, Actuator) | `agendamento-service/pom.xml` | 🟢 existe |
 | Pacotes dos quatro anéis com `package-info`, classe de aplicação e `CompositionConfig` em `infrastructure.main` | `agendamento-service/src/main/java` | 🟢 existe · 🔵 planejado: classes de cada sprint |
-| 28 regras ArchUnit | `ArchitectureTest`, `InfrastructureModulesTest` | 🟢 existe |
-| Banco `db-agendamento`, Kafka e RabbitMQ | `docker-compose.yml` | 🟢 existe · 🔵 planejado: schema, tópico e exchange |
+| Identidade e token (F1): `V1__identidade_e_cadastros.sql` com a carga de demonstração, `POST /api/v1/auth/token`, cadeias Basic e JWT, respostas 401 e 403 em `ProblemDetail`, `Permissoes` | `agendamento-service` | 🟢 existe |
+| Testes `F1_CA1` a `F1_CA14` e testes de contexto com Testcontainers | `agendamento-service/src/test/java` | 🟢 existe |
+| 30 regras ArchUnit | `ArchitectureTest`, `InfrastructureModulesTest` | 🟢 existe |
+| Imagem do serviço e bloco no compose, com a chave privada montada só aqui | `Dockerfile` (alvo `agendamento`), `docker-compose.yml` | 🟢 existe |
+| Banco `db-agendamento`, Kafka e RabbitMQ | `docker-compose.yml` | 🟢 existe · 🔵 planejado: tabelas de consulta, tópico e exchange |
 
 ### 6.2 Planejado
 
-1. **Sprint 1 (F1):** `V1`, `UserDetailsService`, emissão do JWT, Resource Server, `Dockerfile`,
-   bloco no compose, teste de contexto com Testcontainers.
-2. **Sprint 2 (F2, F3):** domínio com transições, casos de uso, `V2` e `V3`, `ConsultaRestController`
-   com `ETag`/`If-Match` e `ProblemDetail`, springdoc.
-3. **Sprint 2 (caixa de saída):** `IAnuncioGateway`, `AnuncioPublisherKafka`, `AnuncioPublisherRabbit`,
+1. **Sprint 2 (F2, F3):** domínio com transições, casos de uso, `V2` e `V3`, `ConsultaRestController`
+   com `ETag`/`If-Match`, `@PreAuthorize` com as constantes de `Permissoes` e os testes de ponta a
+   ponta de cada linha da matriz.
+2. **Sprint 2 (caixa de saída):** `IAnuncioGateway`, `AnuncioPublisherKafka`, `AnuncioPublisherRabbit`,
    uma varredura por canal, testes com Testcontainers PostgreSQL, Kafka e RabbitMQ.
-4. **Sprint 5:** métricas de entregas pendentes e atrasadas, saúde dos dois brokers, expurgo.
+3. **Sprint 5:** métricas de entregas pendentes e atrasadas, saúde dos dois brokers, expurgo.
 
 ### 6.3 Parâmetros fixados
 
@@ -406,7 +409,7 @@ _Figura 5 — Tabelas do agendamento, com a caixa de saída à direita. Fonte: [
 | Retenção | entregas `PUBLICADO` há mais de 7 dias são expurgadas por uma tarefa diária (Sprint 5); o estado continua no tópico compactado e no histórico |
 
 O par RSA é gerado com OpenSSL em `certs/` (fora do Git): a chave privada é montada só no
-agendamento, a pública só no histórico; o passo a passo entra no README na Sprint 1.
+agendamento, a pública só no histórico; o passo a passo está no README.
 
 ---
 
@@ -459,3 +462,4 @@ agendamento, a pública só no histórico; o passo a passo entra no README na Sp
 | 16/12/2026 | 0.1 | Criação do documento: Arquitetura Limpa, API REST, controle de versão por `ETag`, caixa de saída com entrega por canal (Kafka e RabbitMQ). | Felipe Dias Mac Dowell |
 | 16/12/2026 | 0.2 | Referências às aulas da Pós-Tech e aos projetos guardados em `docs/referencias`. | Felipe Dias Mac Dowell |
 | 18/12/2026 | 1.0 | Versão final para a Sprint 1: resumo para o arquiteto, parâmetros fixados e situação com os esqueletos e as regras ArchUnit da Sprint 0. | Felipe Dias Mac Dowell |
+| 19/12/2026 | 1.1 | Situação ao fim da Sprint 1: identidade, emissão do token, cadeias de segurança e `Permissoes` existem; 30 regras ArchUnit; sem a porta `IPasswordEncoder` na F1. | Felipe Dias Mac Dowell |

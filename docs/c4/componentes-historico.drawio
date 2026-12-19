@@ -82,7 +82,7 @@
         <mxCell id="e8" value="JDBC" style="endArrow=block;html=0;fontSize=10;fontColor=#666666;strokeColor=#666666;rounded=0;edgeStyle=orthogonalEdgeStyle;align=center;verticalAlign=middle;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="repos" target="db">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="nota" value="Cinco regras ArchUnit no build (ADR-003): Controller e Messaging → Service → Repository; apresentação não toca repository nem entity; @Transactional só em service. Situação: planejado (Sprint 4)." style="text;html=0;align=left;verticalAlign=top;fontSize=10;fontColor=#555555;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="nota" value="Cinco regras ArchUnit no build (ADR-003): Controller e Messaging → Service → Repository; apresentação não toca repository nem entity; @Transactional só em service. Situação: existe: segurança (Sprint 1) · planejado: o resto (Sprint 4)." style="text;html=0;align=left;verticalAlign=top;fontSize=10;fontColor=#555555;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="40" y="620" width="210" height="150" as="geometry" />
         </mxCell>
       </root>

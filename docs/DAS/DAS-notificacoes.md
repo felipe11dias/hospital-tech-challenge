@@ -8,10 +8,10 @@ mensagem repetida, servidor de e-mail fora do ar ou mais de uma instância do se
 | Campo | Valor |
 |---|---|
 | **Autor** | Felipe Dias Mac Dowell |
-| **Versão** | 1.0 — aprovado para a Sprint 1, 18/12/2026 |
+| **Versão** | 1.1 — situação ao fim da Sprint 1, 19/12/2026 |
 | **Sistema** | `notificacao-service`, um dos três serviços do [sistema hospitalar](DAS-sistema-distribuido.md) |
 | **Escopo** | O consumo dos anúncios pelo RabbitMQ, a gravação das notificações no MongoDB, o envio imediato e o lembrete de 24 horas, o tratamento de falhas (retry, DLQ, circuit breaker) e o banco do serviço. A produção dos anúncios está no [DAS do agendamento](DAS-agendamento.md). |
-| **Situação** | Em construção — módulo, pacotes e regras ArchUnit existem (Sprint 0); consumo, MongoDB e envio na Sprint 3. |
+| **Situação** | Em construção — o serviço sobe no compose com o seu MongoDB (Sprint 1); consumo, coleções e envio na Sprint 3. |
 
 **Legenda da situação.** O documento usa só dois status, nas tabelas e nos diagramas:
 
@@ -353,17 +353,17 @@ validadores e migrações em [`docs/db/notificacao-mongodb.md`](../db/notificaca
 | Módulo com as dependências (MongoDB, Mongock, RabbitMQ, Mail, Resilience4j, Actuator) | `notificacao-service/pom.xml` | 🟢 existe |
 | Pacotes das camadas com `package-info` e classe de aplicação | `notificacao-service/src/main/java` | 🟢 existe · 🔵 planejado: classes de cada sprint |
 | 12 regras ArchUnit | `ArchitectureTest` | 🟢 existe |
+| Imagem do serviço e bloco no compose, sem chave do JWT; teste de contexto com Testcontainers MongoDB | `Dockerfile` (alvo `notificacao`), `docker-compose.yml`, `NotificacaoServiceApplicationIT` | 🟢 existe |
 | MongoDB, RabbitMQ e Mailpit | `docker-compose.yml` | 🟢 existe · 🔵 planejado: coleções e topologia |
 
 ### 6.2 Planejado
 
-1. **Sprint 1:** `Dockerfile` e bloco no compose.
-2. **Sprint 3:** topologia como `@Bean`; listener com retry e rejeição sem reenfileirar;
+1. **Sprint 3:** topologia como `@Bean`; listener com retry e rejeição sem reenfileirar;
    `NotificacaoService` e `EnvioService`; changelogs Mongock (validadores, índice único parcial do
    lembrete, TTL) e `@EnableMongock`; `LembreteScheduler`; `EmailSender` com Resilience4j; texto
    simples por tipo (data, hora, médico e especialidade); testes com Testcontainers RabbitMQ e
    MongoDB e Awaitility.
-3. **Sprint 5:** métricas de notificações por estado e do circuito do SMTP; saúde do broker;
+2. **Sprint 5:** métricas de notificações por estado e do circuito do SMTP; saúde do broker;
    procedimento de reprocessamento da DLQ.
 
 ### 6.3 Parâmetros fixados
@@ -427,3 +427,4 @@ validadores e migrações em [`docs/db/notificacao-mongodb.md`](../db/notificaca
 | 16/12/2026 | 0.1 | Criação do documento: camadas sem API, consumo pelo RabbitMQ com DLQ, gravar antes de enviar, reserva atômica, lembrete de 24 h e circuit breaker no SMTP. | Felipe Dias Mac Dowell |
 | 16/12/2026 | 0.2 | Referências às aulas da Pós-Tech e aos projetos guardados em `docs/referencias`. | Felipe Dias Mac Dowell |
 | 18/12/2026 | 1.0 | Versão final para a Sprint 1: resumo para o arquiteto, parâmetros fixados e situação com os esqueletos e as regras ArchUnit da Sprint 0. | Felipe Dias Mac Dowell |
+| 19/12/2026 | 1.1 | Situação ao fim da Sprint 1: imagem, bloco no compose e teste de contexto com o MongoDB. | Felipe Dias Mac Dowell |
