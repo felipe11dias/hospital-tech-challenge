@@ -1,6 +1,19 @@
 <!--
 SYNC IMPACT REPORT — material de revisão humana
 
+VERSÃO 2.1.0 (2026-12-19) — TESTES E COLLECTION A CADA SPRINT
+Tipo de bump: MINOR — ampliação material da definição de pronto, sem mudar princípio.
+Motivo: a validação de ponta a ponta da Sprint 1 achou respostas sem teste que nenhum critério
+de aceite enumerava (405 na rota do token, 404 fora do padrão, rotas do perfil local).
+Acrescentado à definição de pronto:
+- 6. Testes de unidade, de arquitetura e de integração para cada situação possível de cada
+  funcionalidade entregue até a sprint, as novas e as anteriores, com a matriz de situações no
+  relatório da sprint (ADR-016).
+- 7. Collection do Postman com uma requisição por situação de cada endpoint disponível, executada
+  sem falha duas vezes, e um print de cada resposta em postman/prints (ADR-017).
+Artefatos ajustados: README, docs/roadmap.md, docs/adr/ (ADR-016 e ADR-017), docs/sprints/,
+docs/auditoria/aderencia-ao-enunciado.md e a pasta postman/.
+
 VERSÃO 2.0.0 (2026-12-16) — CONCEPÇÃO DA ARQUITETURA
 Tipo de bump: MAJOR — a constituição passa a fixar uma arquitetura por serviço (VI) e uma API
 por papel (stack), o que redefine princípios da versão de rascunho.
@@ -195,6 +208,14 @@ Regras do fluxo:
    arquitetura do serviço afetado (`docs/arquitetura/`) foi atualizado no mesmo commit.
 4. O README reflete o estado atual (como rodar, endpoints, usuários de demonstração).
 5. Nenhum segredo foi versionado (`git grep` por chave privada e senha em texto puro limpo).
+6. Cada situação possível de cada funcionalidade entregue até a sprint, as novas e as das
+   sprints anteriores, tem teste de unidade, de arquitetura e de integração verde, local e no
+   CI. O relatório da sprint traz a matriz de situações, com cada situação e o seu teste
+   ([ADR-016](../../docs/adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)).
+7. A pasta `postman/` tem uma requisição por situação de cada endpoint disponível, com
+   verificações automáticas, executada sem falha duas vezes seguidas, e um print de cada
+   resposta, gerado da execução real
+   ([ADR-017](../../docs/adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md)).
 
 ## Governance
 
@@ -214,4 +235,4 @@ para esclarecimento, redação ou correção sem efeito semântico.
 conferida contra esta constituição, princípio por princípio. Violação encontrada em revisão
 bloqueia o fechamento do sprint até ser corrigida ou explicitamente emendada aqui.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-16
+**Version**: 2.1.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-19
