@@ -13,6 +13,9 @@ esperar. Contratos em [contracts/](contracts/); dados de demonstração em
 
 ## 1. Gerar o par de chaves (único passo manual, Princípio VII)
 
+Para usar um par guardado em outro lugar sem tocar em `certs/`, aponte `JWT_PRIVATE_KEY_FILE` e
+`JWT_PUBLIC_KEY_FILE` para os arquivos antes do `docker compose up` (`.env.example`).
+
 ```bash
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out certs/private.pem
 openssl rsa -in certs/private.pem -pubout -out certs/public.pem
@@ -29,8 +32,8 @@ docker compose ps
 ```
 
 Esperado: os três serviços `running` e a infraestrutura `healthy`. Cada serviço responde
-`{"status":"UP"}` em `/actuator/health` (o compose usa o perfil `local`, que libera o
-Actuator).
+`"status":"UP"` em `/actuator/health`, junto com o estado de cada componente (o compose usa o
+perfil `local`, que libera o Actuator e mostra os detalhes).
 
 ```bash
 curl -s localhost:8081/actuator/health
