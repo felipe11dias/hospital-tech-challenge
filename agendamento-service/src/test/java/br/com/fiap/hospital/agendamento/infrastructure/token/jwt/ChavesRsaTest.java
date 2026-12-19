@@ -57,8 +57,8 @@ class ChavesRsaTest {
 
     @Test
     void recusarConteudoForaDoFormatoPkcs8() throws Exception {
-        Path pkcs1 = Files.writeString(pasta.resolve("pkcs1.pem"),
-                "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----\n");
+        Path pkcs1 = Files.writeString(pasta.resolve("pkcs1.pem"), ChavesDeTeste.delimitadorPem("BEGIN RSA PRIVATE KEY")
+                + "\nAAAA\n" + ChavesDeTeste.delimitadorPem("END RSA PRIVATE KEY") + "\n");
 
         assertThatThrownBy(() -> ChavesRsa.carregar(new FileSystemResource(pkcs1)))
                 .isInstanceOf(IllegalStateException.class)

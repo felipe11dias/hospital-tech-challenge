@@ -32,7 +32,8 @@ public final class ChavesRsa {
     }
 
     /**
-     * Lê a chave privada PKCS#8 ({@code -----BEGIN PRIVATE KEY-----}) e deriva a pública.
+     * Lê a chave privada PKCS#8 (cabeçalho {@code BEGIN PRIVATE KEY}, o que o {@code openssl genpkey}
+     * grava) e deriva a pública.
      *
      * @throws IllegalStateException se o arquivo faltar, não puder ser lido ou não for uma chave
      *         RSA PKCS#8 com os parâmetros CRT
@@ -63,7 +64,7 @@ public final class ChavesRsa {
             return RsaKeyConverters.pkcs8().convert(conteudo);
         } catch (IOException | IllegalArgumentException erro) {
             throw new IllegalStateException("A chave privada do JWT em " + descrever(chavePrivada)
-                    + " não é uma chave RSA no formato PKCS#8 (-----BEGIN PRIVATE KEY-----).", erro);
+                    + " não é uma chave RSA no formato PKCS#8 (cabeçalho BEGIN PRIVATE KEY).", erro);
         }
     }
 
