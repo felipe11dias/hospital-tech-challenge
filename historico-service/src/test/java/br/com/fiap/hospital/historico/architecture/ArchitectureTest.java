@@ -108,6 +108,15 @@ class ArchitectureTest {
             .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule historico_nao_conhece_usuarios = noClasses()
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "org.springframework.security.core.userdetails..",
+                    "org.springframework.security.provisioning..",
+                    "org.springframework.security.crypto.password..")
+            .because("o histórico só verifica o token com a chave pública, sem cadastro nem senha (F1 FR-011, CA10)")
+            .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule nomes_seguem_o_papel_de_cada_pacote = classes()
             .that().resideInAPackage("..service..").and().doNotHaveSimpleName("package-info")
             .should().haveSimpleNameEndingWith("Service")
