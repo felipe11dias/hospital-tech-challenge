@@ -1,6 +1,7 @@
 package br.com.fiap.hospital.agendamento.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -103,6 +104,13 @@ class InfrastructureModulesTest {
                     .should().dependOnClassesThat().resideInAnyPackage(
                             "org.springframework.web..", "jakarta.servlet..", "jakarta.validation..",
                             "org.springdoc..", "io.swagger..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule pre_authorize_so_nos_rest_controllers =
+            methods().that().areAnnotatedWith("org.springframework.security.access.prepost.PreAuthorize")
+                    .should().beDeclaredInClassesThat().haveSimpleNameEndingWith("RestController")
+                    .because("a autorização por perfil fica na borda, nunca no núcleo (constituição, Princípio III; research R17)")
                     .allowEmptyShould(true);
 
     @ArchTest
