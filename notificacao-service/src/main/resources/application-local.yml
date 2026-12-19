@@ -1,0 +1,8 @@
+# Perfil do ambiente local e do docker-compose.yml (SPRING_PROFILES_ACTIVE=local).
+# O notificacoes nao tem API de negocio nem cadastro de usuarios: expoe so o Actuator
+# (health, info, prometheus). Neste perfil, a saude mostra o estado do MongoDB, do RabbitMQ e do
+# SMTP, para o ensaio do compose.
+management:
+  endpoint:
+    health:
+      show-details: always

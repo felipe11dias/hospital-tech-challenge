@@ -26,7 +26,19 @@ spring:
       enable-auto-commit: false
   graphql:
     graphiql:
-      enabled: ${GRAPHIQL_ENABLED:false}
+      enabled: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+# Chave publica do JWT RS256 (ADR-007, F1 FR-011): o historico so verifica o token, nunca o emite,
+# e nao tem cadastro de usuarios. O servico nao sobe sem ela.
+hospital:
+  jwt:
+    chave-publica: ${JWT_PUBLIC_KEY:file:../certs/public.pem}
+  seguranca:
+    # Fora do perfil local, nenhuma rota e publica (constituicao, Principio III).
+    rotas-publicas: []
 
 management:
   endpoints:

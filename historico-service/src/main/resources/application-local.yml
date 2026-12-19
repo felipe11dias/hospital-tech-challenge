@@ -1,0 +1,22 @@
+# Perfil do ambiente local e do docker-compose.yml (SPRING_PROFILES_ACTIVE=local).
+# Libera, so aqui, o Actuator e o GraphiQL (constituicao, Principio III;
+# specs/001-autenticacao/research.md, R10). As queries continuam exigindo token.
+hospital:
+  seguranca:
+    rotas-publicas:
+      - /actuator/health
+      - /actuator/health/**
+      - /actuator/info
+      - /actuator/prometheus
+      - /graphiql
+      - /graphiql/**
+
+spring:
+  graphql:
+    graphiql:
+      enabled: true
+
+management:
+  endpoint:
+    health:
+      show-details: always

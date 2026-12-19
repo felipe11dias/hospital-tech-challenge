@@ -1,7 +1,10 @@
 # Ambiente local do Tech Challenge Fase 3.
 #
-# Estado: Sprint 0 (concepcao). Os tres servicos ja existem como modulos Maven, mas entram neste
-# arquivo na Sprint 1, com o Dockerfile (docs/roadmap.md). Por enquanto ele sobe so a infraestrutura:
+# Sobe os tres servicos, construidos pelo Dockerfile (um alvo por servico), e a infraestrutura:
+#
+#   - agendamento-service (:8081)  REST, emite o JWT       — recebe so a chave privada
+#   - notificacao-service (:8082)  sem API de negocio      — nenhuma chave
+#   - historico-service   (:8083)  GraphQL, verifica o JWT — recebe so a chave publica
 #
 #   - db-agendamento (PostgreSQL)  banco do agendamento-service  — so ele le e escreve
 #   - db-historico   (PostgreSQL)  banco do historico-service    — so ele le e escreve
@@ -11,8 +14,11 @@
 #   - Mailpit, SMTP de teste com caixa de entrada web
 #
 # Um banco por servico, em container proprio, e nenhum servico tem a credencial do banco de
-# outro (Principio IV da constituicao, ADR-015). Os tres servicos entram neste arquivo na
-# Sprint 1, cada um com o seu bloco e com a chave RSA montada por volume (Principio III).
+# outro (Principio IV da constituicao, ADR-015). O par RSA do JWT e gerado com o OpenSSL em
+# certs/ (README) e montado por volume, somente leitura (Principio III). Sem o arquivo, o servico
+# nao sobe; no Linux o proprio compose recusa (create_host_path: false), mas o Docker Desktop no
+# Windows cria uma pasta vazia no lugar, que deve ser apagada depois de gerar as chaves.
+# Os servicos rodam no perfil local, que libera o Actuator e a documentacao.
 
 name: hospital-tech-challenge
 
@@ -144,9 +150,97 @@ services:
     networks: [hospital]
 
   # ------------------------------------------------------------------ servicos
-  #
-  # agendamento-service (:8081), notificacao-service (:8082) e historico-service (:8083)
-  # entram na Sprint 1, junto com o Dockerfile de build unico (um target por servico).
+
+  # Escritor das consultas e emissor do JWT (ADR-001, ADR-007).
+  agendamento:
+    build:
+      context: .
+      target: agendamento
+    image: hospital/agendamento-service
+    container_name: hospital-agendamento
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: jdbc:postgresql://db-agendamento:5432/agendamento
+      DB_USER: ${DB_USER:-app}
+      DB_PASSWORD: ${DB_PASSWORD:-app}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      JWT_PRIVATE_KEY: file:/run/secrets/jwt/private.pem
+    volumes:
+      - type: bind
+        source: ${JWT_PRIVATE_KEY_FILE:-./certs/private.pem}
+        target: /run/secrets/jwt/private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      db-agendamento:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks: [hospital]
+
+  # Sem API de negocio: consome o RabbitMQ, grava no MongoDB e envia pelo Mailpit (ADR-004).
+  notificacao:
+    build:
+      context: .
+      target: notificacao
+    image: hospital/notificacao-service
+    container_name: hospital-notificacao
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      MONGODB_URI: mongodb://${DB_USER:-app}:${DB_PASSWORD:-app}@db-notificacao:27017/notificacao?authSource=admin
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+    depends_on:
+      db-notificacao:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    networks: [hospital]
+
+  # Leitura via GraphQL; verifica o JWT so com a chave publica (ADR-003, F1 FR-011).
+  historico:
+    build:
+      context: .
+      target: historico
+    image: hospital/historico-service
+    container_name: hospital-historico
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: jdbc:postgresql://db-historico:5432/historico
+      DB_USER: ${DB_USER:-app}
+      DB_PASSWORD: ${DB_PASSWORD:-app}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_PUBLIC_KEY: file:/run/secrets/jwt/public.pem
+    volumes:
+      - type: bind
+        source: ${JWT_PUBLIC_KEY_FILE:-./certs/public.pem}
+        target: /run/secrets/jwt/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      db-historico:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks: [hospital]
 
 networks:
   hospital:
