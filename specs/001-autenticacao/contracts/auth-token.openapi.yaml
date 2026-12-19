@@ -1,0 +1,94 @@
+openapi: 3.1.0
+info:
+  title: agendamento-service — troca de credenciais por token (F1)
+  version: 1.0.0
+  description: >
+    Única operação da F1 no agendamento. HTTP Basic só aqui (ADR-007); as demais operações dos
+    dois serviços usam o token como Bearer. Claims do token em jwt-claims.md.
+servers:
+  - url: http://localhost:8081
+paths:
+  /api/v1/auth/token:
+    post:
+      operationId: obterToken
+      summary: Troca usuário e senha (HTTP Basic) por um JWT RS256 válido por 1 hora
+      tags: [Autenticação]
+      security:
+        - basic: []
+      responses:
+        "200":
+          description: Credenciais conferem (CA1, CA2, CA5, CA6)
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+              example:
+                token: eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJkci5ob3VzZSJ9.assinatura
+                tipo: Bearer
+                expiraEm: "2026-12-19T15:00:00Z"
+        "401":
+          description: >
+            Resposta única (FR-009, CA3, CA4) para senha errada, usuário inexistente, cabeçalho
+            Authorization ausente ou malformado. Status, cabeçalhos e corpo são idênticos nos
+            quatro casos.
+          headers:
+            WWW-Authenticate:
+              schema: { type: string, const: 'Basic realm="agendamento"' }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+              example:
+                type: https://hospital.example/problemas/credenciais-invalidas
+                title: Credenciais inválidas
+                status: 401
+                detail: Usuário ou senha inválidos.
+                instance: /api/v1/auth/token
+        "500":
+          description: >
+            Usuário PACIENTE sem cadastro de paciente vinculado (edge case da spec, research R5).
+            Defeito de dado do servidor; o corpo não traz detalhe interno.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+              example:
+                type: https://hospital.example/problemas/dados-inconsistentes
+                title: Dados inconsistentes
+                status: 500
+                detail: O cadastro deste usuário está incompleto. Procure o administrador.
+                instance: /api/v1/auth/token
+components:
+  securitySchemes:
+    basic:
+      type: http
+      scheme: basic
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    TokenResponse:
+      type: object
+      required: [token, tipo, expiraEm]
+      properties:
+        token:
+          type: string
+          description: JWT RS256 (claims em jwt-claims.md)
+        tipo:
+          type: string
+          const: Bearer
+        expiraEm:
+          type: string
+          format: date-time
+          description: Instante de expiração em UTC, igual ao claim exp
+    ProblemDetail:
+      type: object
+      description: RFC 9457
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
