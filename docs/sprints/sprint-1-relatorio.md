@@ -43,7 +43,7 @@ Feito em 2026-12-19 com o [quickstart](../../specs/001-autenticacao/quickstart.m
 | 4 | Senha errada e usuário inexistente | `401` com `WWW-Authenticate: Basic realm="agendamento"`; respostas idênticas, fora a data (CA3, CA4) |
 | 5 | Token nos dois serviços | histórico: sem token `401`, com token `404`, token alterado `401`; agendamento sem token `401` (CA7, CA9, CA10) |
 | 6 | Arranque sem chave | agendamento e histórico saem com código 1 e a mensagem "Chave … do JWT não encontrada" |
-| 7 | `./mvnw -B -ntp verify` | **BUILD SUCCESS**: 114 testes no agendamento, 25 no histórico, 13 nas notificações |
+| 7 | `./mvnw -B -ntp verify` | **BUILD SUCCESS**: 114 testes no agendamento, 25 no histórico, 13 nas notificações (119 no agendamento depois da correção da T055) |
 
 ## 4. Verificação da definição de pronto
 
