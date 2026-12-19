@@ -92,7 +92,7 @@ Só arquivos novos ou alterados. Os pacotes e os `package-info` já existem (Spr
 Dockerfile                                         # novo: build + alvos agendamento, historico, notificacao
 .dockerignore                                      # novo: target/, certs/, .git/ fora do contexto de build
 docker-compose.yml                                 # + blocos agendamento, historico, notificacao
-.env.example                                       # + JWT_PRIVATE_KEY, JWT_PUBLIC_KEY (caminhos, não chaves)
+.env.example                                       # + JWT_PRIVATE_KEY_FILE, JWT_PUBLIC_KEY_FILE (caminhos na máquina, não chaves)
 
 agendamento-service/src/main/java/br/com/fiap/hospital/agendamento/
 ├── domain/
