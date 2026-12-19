@@ -47,12 +47,19 @@ class RotasPublicasDoPerfilLocalIT {
         ChavesDeTeste.registrar(propriedades);
     }
 
+    /**
+     * O status geral depende dos brokers, que este teste não sobe (no CI, o RabbitMQ não existe e o
+     * health sai 503). Por isso a prova é que o health abre sem token e que o banco está UP.
+     */
     @Test
     void healthAbreSemTokenComOsComponentes() throws Exception {
-        HttpResponse<String> resposta = get("/actuator/health");
+        HttpResponse<String> geral = get("/actuator/health");
+        HttpResponse<String> banco = get("/actuator/health/db");
 
-        assertThat(resposta.statusCode()).isEqualTo(200);
-        assertThat(resposta.body()).contains("\"status\":\"UP\"").contains("\"db\"");
+        assertThat(geral.statusCode()).isNotIn(401, 403);
+        assertThat(geral.body()).contains("\"components\"").contains("\"db\"");
+        assertThat(banco.statusCode()).isEqualTo(200);
+        assertThat(banco.body()).contains("\"status\":\"UP\"");
     }
 
     @Test

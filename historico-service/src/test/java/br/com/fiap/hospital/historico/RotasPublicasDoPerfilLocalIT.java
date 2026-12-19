@@ -48,9 +48,13 @@ class RotasPublicasDoPerfilLocalIT {
     @Test
     void actuatorAbreSemToken() throws Exception {
         HttpResponse<String> saude = get("/actuator/health");
+        HttpResponse<String> banco = get("/actuator/health/db");
 
-        assertThat(saude.statusCode()).isEqualTo(200);
-        assertThat(saude.body()).contains("\"status\":\"UP\"").contains("\"db\"");
+        // O status geral pode depender de broker que o teste não sobe; o banco, não.
+        assertThat(saude.statusCode()).isNotIn(401, 403);
+        assertThat(saude.body()).contains("\"db\"");
+        assertThat(banco.statusCode()).isEqualTo(200);
+        assertThat(banco.body()).contains("\"status\":\"UP\"");
         assertThat(get("/actuator/info").statusCode()).isEqualTo(200);
         assertThat(get("/actuator/prometheus").statusCode()).isEqualTo(200);
     }
