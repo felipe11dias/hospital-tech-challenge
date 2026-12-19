@@ -1,7 +1,11 @@
 # Roadmap SDD — Tech Challenge Fase 3 (Sistema Hospitalar)
 
-**Versão 2.0 · concepção de 2026-12-16** · alinhado à [constituição 2.0.0](../.specify/memory/constitution.md);
+**Versão 2.1 · revisada em 2026-12-18**, depois da aceitação dos [DAS 1.0](DAS/DAS-sistema-distribuido.md)
+e dos [ADR-001 a ADR-015](#decisões) · alinhado à [constituição 2.0.0](../.specify/memory/constitution.md);
 a conferência da concepção está na [auditoria](auditoria/auditoria-da-concepcao.md).
+
+Em caso de divergência, valem os ADRs e os DAS: este roadmap os resume e diz em que sprint cada
+decisão vira código. Os riscos que ainda pedem decisão estão em [Riscos e pendências](#riscos-e-pendências).
 
 ## Visão geral
 
@@ -14,7 +18,7 @@ sugere em "Separação em mais de um serviço":
 | --- | --- | --- | --- | --- |
 | `agendamento-service` | Identidade, emissão do token, ciclo de vida da consulta, registro do atendimento | **Arquitetura Limpa** ([ADR-002](adr/ADR-002-arquitetura-limpa-no-agendamento.md)) | **REST** `/api/v1` | PostgreSQL |
 | `historico-service` | Histórico de consultas para leitura flexível | **Camadas** ([ADR-003](adr/ADR-003-camadas-no-historico.md)) | **GraphQL**, só queries | PostgreSQL |
-| `notificacao-service` | Confirmação imediata e lembrete de 24 h por e-mail | **Camadas** ([ADR-004](adr/ADR-004-camadas-no-notificacoes.md)) | nenhuma | MongoDB |
+| `notificacao-service` | Avisos de confirmação, alteração e cancelamento, e lembrete de 24 h, por e-mail ([ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md)) | **Camadas** ([ADR-004](adr/ADR-004-camadas-no-notificacoes.md)) | nenhuma | MongoDB |
 
 O desenvolvimento segue **SDD (Spec-Driven Development)**: nenhuma linha de código de produção
 antes da spec e do plano que ela implementa (Princípio I da
@@ -44,15 +48,16 @@ Os comandos do Spec Kit usados em cada etapa estão em [`sdd/prompts-spec-kit.md
 ## Referências
 
 As decisões se apoiam nas aulas da Pós-Tech, nos projetos de referência e em normas, todos
-guardados no repositório com índice em [`referencias/`](referencias/README.md). Cada ADR termina
+com índice em [`referencias/`](referencias/README.md) (os e-books das aulas ficam só na cópia local,
+fora do Git). Cada ADR termina
 com as aulas (fase, disciplina, aula e página) em que se apoia. Resumo por fonte:
 
 | Fonte | O que dela se aplica | Onde |
 | --- | --- | --- |
 | Projeto de referência [`postech-fase2-restaurantes-app`](referencias/projetos/postech-fase2-restaurantes-app/) | Pacotes `domain` / `application` / `adapter` / `infrastructure`, portas `I*Gateway`, use cases por ação, `CompositionConfig` sem anotações de framework no núcleo | `agendamento-service` |
 | Projeto de referência [`postech-restaurantes-app`](referencias/projetos/postech-restaurantes-app/fase-01/camadas/restaurantes/) (`fase-01/camadas`) | `controller` → `service` → `repository`, `entity` e `dto` separados, mapper manual, `@Transactional` só no service | `historico-service` e `notificacao-service` |
-| Fase 3 — Arquitetura Distribuída, Aula 1 | Banco por microsserviço (p. 17), circuit breaker (p. 19) | ADR-001, ADR-015, Sprint 5 |
-| Fase 3 — Resiliência, Aulas 2 e 3 | Retry, circuit breaker e fallback com Resilience4j | Sprint 5 |
+| Fase 3 — Arquitetura Distribuída, Aula 1 | Banco por microsserviço (p. 17), circuit breaker (p. 19) | ADR-001, ADR-015, Sprint 3 |
+| Fase 3 — Resiliência, Aulas 2 e 3 | Retry, circuit breaker e fallback com Resilience4j | Sprint 3 (envio de e-mail) e Sprint 5 (métricas do circuito) |
 | Fase 3 — Monitoramento, Aula 4 | Actuator, Prometheus, Grafana | Sprint 5 |
 | Fase 3 — Mensageria, Aulas 1, 4 e 5 | Topic exchange (Aula 5, p. 8), ack e rejeição (p. 8), DLQ (p. 9) | ADR-006, ADR-010, Sprint 3 |
 | Fase 3 — Mensageria, Aulas 2 e 3 | Kafka: *consumer groups* (Aula 2, p. 8), ordem por partição (Aula 3, p. 5), retomada pelo offset (p. 6), KRaft (p. 6–7) | ADR-006, Sprint 4 |
@@ -121,14 +126,14 @@ canais são os brokers. A visão completa do sistema está no [DAS](DAS/DAS-sist
    Mailpit; o `historico-service` faz o upsert em `consulta_historico`. Os dois ignoram um
    `eventId` repetido.
 
-### Estrutura do repositório (alvo)
+### Estrutura do repositório
 
 ```text
 hospital-tech-challenge/
 ├── pom.xml                       # pai multi-módulo com os três serviços
-├── Dockerfile                    # build único, um target por serviço (Sprint 1)
+├── Dockerfile                    # a criar na Sprint 1: um target por serviço
 ├── docker-compose.yml            # infraestrutura agora; serviços a partir da Sprint 1
-├── agendamento-service/          # br.com.fiap.hospital.agendamento
+├── agendamento-service/          # br.com.fiap.hospital.agendamento (pacotes e ArchUnit desde a Sprint 0)
 │   └── domain/ application/ adapter/ infrastructure/
 ├── historico-service/            # br.com.fiap.hospital.historico
 │   └── controller/ service/ repository/ entity/ dto/ mapper/ messaging/ security/ exception/ config/
@@ -151,9 +156,28 @@ hospital-tech-challenge/
 
 ## Decisões
 
-Quinze registros em [`docs/adr/`](adr/README.md). Os cinco primeiros fixam a forma do sistema
-(separação, arquitetura de cada serviço, estilo de API); os demais, a mensageria, a segurança, os
-dados e a stack. Cada um termina com as aulas e os projetos em que se apoia.
+Quinze registros em [`docs/adr/`](adr/README.md), todos **aceitos**. Os cinco primeiros fixam a
+forma do sistema; os demais, a mensageria, a segurança, os dados e a stack. Um ADR aceito não é
+editado: mudar uma decisão exige um ADR novo que substitua o anterior. A última coluna diz em que
+sprint a decisão vira código.
+
+| ADR | Tema | Decisão | Sprint |
+| --- | --- | --- | --- |
+| [ADR-001](adr/ADR-001-separacao-em-tres-servicos.md) | Três serviços, com as responsabilidades que o enunciado separa | Cada responsabilidade do enunciado é um serviço com o seu banco: agendamento escreve, notificações avisa, histórico responde; eles só se falam por eventos. | 0 (módulos e bancos), 1 a 4 |
+| [ADR-002](adr/ADR-002-arquitetura-limpa-no-agendamento.md) | Arquitetura Limpa no serviço de agendamento | O agendamento, que concentra as regras de negócio, usa Arquitetura Limpa em quatro anéis, com o Spring só na infraestrutura; 28 regras ArchUnit provam isso em build. | 0 (28 regras ArchUnit), 1 e 2 |
+| [ADR-003](adr/ADR-003-camadas-no-historico.md) | Arquitetura em camadas, com GraphQL, no serviço de histórico | O histórico, que só lê, usa camadas `controller` → `service` → `repository`, sem as portas da Arquitetura Limpa; 14 regras ArchUnit provam isso em build. | 0 (14 regras), 4 |
+| [ADR-004](adr/ADR-004-camadas-no-notificacoes.md) | Camadas, sem API de negócio, no serviço de notificações | O serviço de notificações usa camadas, sem API de negócio: o listener e o agendador delegam ao service; 12 regras ArchUnit provam isso em build. | 0 (12 regras), 3 |
+| [ADR-005](adr/ADR-005-rest-no-agendamento-graphql-no-historico.md) | REST no agendamento, GraphQL somente no histórico | Comandos de escrita no agendamento por REST, com `ETag`/`If-Match`; consultas flexíveis só no histórico, por GraphQL de leitura; gRPC não é usado. | 2 (REST) e 4 (GraphQL) |
+| [ADR-006](adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md) | Kafka para o histórico, RabbitMQ para as notificações | O histórico recebe os anúncios pelo Kafka (ordem por consulta, tópico compactado, reconstrução); as notificações, pelo RabbitMQ (ack, retry e DLQ por mensagem). | 2 (publicação), 3 (RabbitMQ) e 4 (Kafka) |
+| [ADR-007](adr/ADR-007-jwt-rs256-emitido-pelo-agendamento.md) | JWT RS256 emitido pelo agendamento e verificado pelo histórico | O agendamento troca usuário e senha (Basic) por um JWT RS256 assinado com a chave privada; o histórico o verifica só com a chave pública. | 1 |
+| [ADR-008](adr/ADR-008-historico-como-modelo-de-leitura.md) | Histórico como modelo de leitura alimentado por eventos (CQRS leve) | O histórico é uma cópia de leitura em banco próprio, atualizada por upsert a partir dos anúncios e com descarte por versão; a consistência é eventual. | 4 |
+| [ADR-009](adr/ADR-009-caixa-de-saida-e-publicacao-apos-o-commit.md) | Caixa de saída transacional e publicação após o commit | O anúncio é gravado na mesma transação da consulta (caixa de saída) e publicado depois do commit, uma entrega por canal, com varredura a cada 5 s. | 2 (5: métricas e expurgo) |
+| [ADR-010](adr/ADR-010-consumidores-idempotentes.md) | Consumidores idempotentes | Todo anúncio carrega um `eventId` gerado na origem; as notificações deduplicam pelo `_id` derivado e o histórico pela versão da consulta. | 3 e 4 |
+| [ADR-011](adr/ADR-011-interpretacao-das-permissoes.md) | Interpretação das permissões do enunciado | "Editar o histórico" é registrar o atendimento, exclusivo do médico, no agendamento; o paciente só vê as próprias consultas, pelo token. | 1 a 4 (um teste por linha da matriz) |
+| [ADR-012](adr/ADR-012-spring-boot-4-2.md) | Spring Boot 4.2.0 e Java 21 | Spring Boot 4.2.0 com Java 21, e não a geração 3 das aulas: a 3.5 parou de receber correções gratuitas, e a DSL de segurança das aulas vale igual. | 0 |
+| [ADR-013](adr/ADR-013-identidade-perfis-e-cadastro-por-tipo-de-pessoa.md) | Identidade: perfis por tabela de papéis, cadastro por tipo de pessoa e autoria por referência | Um perfil por usuário em tabela de papéis, um cadastro por tipo de pessoa, e a autoria das escritas por referência ao usuário, não por texto. | 1 |
+| [ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md) | Notificação tipada, e o atendimento em tabela própria | A notificação tem tipo (confirmação, alteração, cancelamento, lembrete) e o atendimento clínico fica em tabela própria, separado da consulta. | 2 (atendimento) e 3 (notificação) |
+| [ADR-015](adr/ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md) | Um banco independente por serviço, e MongoDB nas notificações | Um banco por serviço, sem credencial compartilhada: PostgreSQL no agendamento e no histórico, MongoDB nas notificações. | 0 (compose), 1, 3 e 4 |
 
 ## Especificações
 
@@ -173,8 +197,8 @@ Seis funcionalidades em [`specs/`](../specs/constitution.md), com a matriz de pe
 
 | Código | Requisito | Como verificar |
 | --- | --- | --- |
-| RNF1 | Senhas só em BCrypt; chave privada fora do repositório | Teste de hash e `gitleaks` no CI |
-| RNF2 | Tudo sobe com `docker compose up --build` em máquina limpa | Ensaio antes da entrega |
+| RNF1 | Senhas só em BCrypt; chave privada fora do repositório | Teste de hash e a verificação de segredos do CI (arquivo de chave ou cabeçalho PEM rastreado reprova o build) |
+| RNF2 | Tudo sobe com `docker compose up --build` em máquina limpa | Primeiro ensaio na Sprint 1; ensaio final em máquina limpa na Sprint 6 |
 | RNF3 | Mensagens, filas e tópico duráveis; nada se perde se um broker reiniciar | Reiniciar cada broker com mensagens pendentes |
 | RNF4 | `/actuator/health` e `/actuator/prometheus` em cada serviço | Collection |
 | RNF5 | Erros REST em `ProblemDetail`; erros GraphQL com `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`; nunca stack trace | Testes de integração |
@@ -196,6 +220,23 @@ volume continuam a definir com stakeholders.
 | Listener RabbitMQ (notificações) | Tentativas antes da DLQ | 3, com espera de 1 s, 2 s e 4 s | [DAS das notificações](DAS/DAS-notificacoes.md#63-parâmetros-fixados) |
 | Envio de e-mail (notificações) | Timeout, retry e circuit breaker | 5 s; até 2 repetições com 2 s; abre com 50 % de falha em 10 chamadas, 30 s aberto | idem |
 | Envio de e-mail (notificações) | Tentativas por notificação | 3 ciclos do agendador (1 por minuto), depois `FALHA` | idem |
+| Reprocessamento | DLT do Kafka e DLQ do RabbitMQ | manual, pelo Kafka UI e pelo painel do RabbitMQ, documentado no README (Sprint 5) | [DAS do sistema](DAS/DAS-sistema-distribuido.md#73-parâmetros-fixados) |
+
+### Riscos e pendências
+
+Reunidos dos DAS (seções de riscos e pendências) e da [auditoria](auditoria/auditoria-da-concepcao.md#6-pendências).
+Cada um tem uma sprint para ser resolvido; nenhum bloqueia a Sprint 1.
+
+| Item | Origem | Resolver em | Como |
+| --- | --- | --- | --- |
+| Subida real do compose não ensaiada | [DAS do sistema 7.4](DAS/DAS-sistema-distribuido.md#74-pendências) | Sprint 1 | `docker compose up` com os brokers e os três serviços |
+| REST no agendamento e uso dos dois brokers frente ao enunciado | [ADR-005](adr/ADR-005-rest-no-agendamento-graphql-no-historico.md), [ADR-006](adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md) | antes da Sprint 2 | Confirmar com o professor (lives ou Discord) |
+| Varredura concorrente da caixa de saída com mais de uma instância | [DAS do agendamento 7](DAS/DAS-agendamento.md#7-riscos-e-pontos-de-atenção) | Sprint 2 | Decidir se reserva as linhas com `FOR UPDATE SKIP LOCKED` |
+| Anúncio grande por causa das observações clínicas | idem | Sprint 2 | Limite de tamanho na validação do atendimento |
+| Mongock com o Spring Data da geração 4 | [DAS das notificações 7](DAS/DAS-notificacoes.md#7-riscos-e-pontos-de-atenção) | Sprint 3 | Provar com Testcontainers; se falhar, `MongoTemplate` num `ApplicationRunner` e um ADR novo |
+| Notificação presa em `ENVIANDO` se o serviço cair após o envio | idem | Sprint 3 | Escolher entre perder ou duplicar um aviso raro |
+| Retenção de dados pessoais no tópico e nas notificações | [DAS do sistema 8](DAS/DAS-sistema-distribuido.md#8-riscos-e-pontos-de-atenção) | A definir com stakeholders | — |
+| PDFs das aulas em commits antigos da `main`, frente à F6 FR-013 ("em nenhum ponto do histórico") | [auditoria 5.1](auditoria/auditoria-da-concepcao.md#51-e-books-com-dado-pessoal-num-repositório-público) | antes da Sprint 6 | Histórico mantido por decisão do autor; falta conciliar a FR-013 e o SC-006 com essa decisão |
 
 ## Contratos
 
@@ -351,24 +392,27 @@ Os sprints 1 a 3 são o caminho crítico (segurança, agendamento, mensageria) e
 requisitos obrigatórios. Cada sprint começa pelo `plan.md` e termina numa definição de pronto
 verificável.
 
-### Sprint 0 — Concepção (concluído em 2026-12-16)
+### Sprint 0 — Concepção (concluída em 2026-12-18)
 
 Objetivo: a abordagem do projeto decidida e documentada antes de qualquer código de funcionalidade.
 
 - [x] Reunir as referências no repositório: e-books das Fases 1 a 3, projetos de referência e normas ([`referencias/`](referencias/README.md))
 - [x] Escrever a constituição 2.0.0: arquitetura por serviço verificada em build, um banco por serviço, Kafka no histórico e RabbitMQ nas notificações
-- [x] Registrar ADR-001 a ADR-015, cada um com alternativas e referências
+- [x] Registrar e aceitar ADR-001 a ADR-015, cada um com resumo de uma linha, alternativas e referências
 - [x] Escrever F1 a F6 com códigos de critério, o serviço de cada funcionalidade e as aulas de apoio
 - [x] Modelar os dados por serviço em `docs/db` (DBML e imagens), com a caixa de saída por canal
 - [x] Escrever este roadmap, os documentos de arquitetura, os DAS, os diagramas C4 e a auditoria da concepção
-- [x] Subir a infraestrutura local (`docker-compose.yml`), o `pom.xml` pai e o CI
+- [x] Escrever a infraestrutura local (`docker-compose.yml`, validado com `docker compose config`), o `pom.xml` pai e o CI, verde no GitHub
 - [x] Criar os três módulos na arquitetura de cada um, com todas as dependências da stack e os pacotes documentados (`package-info`)
 - [x] Modelar a arquitetura em ArchUnit: 28 regras no agendamento, 14 no histórico, 12 nas notificações
 - [x] Fixar os parâmetros técnicos da caixa de saída, dos listeners e do envio de e-mail ([parâmetros](#parâmetros-técnicos))
-- [x] Finalizar os DAS (versão 1.0) com o resumo para o arquiteto
+- [x] Finalizar os DAS (versão 1.0) com o resumo para o arquiteto e o modelo de dados sem pontos em aberto
+- [x] Tirar os e-books das aulas do Git (`.gitignore`), mantendo o histórico
 
-Pronto quando: `docker compose up` sobe a infraestrutura, `mvn verify` passa nos três módulos com
-as regras ArchUnit, uma violação proposital quebra o build e todo link interno resolve.
+Pronto quando: `mvn verify` passa nos três módulos com as regras ArchUnit, aqui e no CI; uma
+violação proposital quebra o build; `docker compose config` aceita o ambiente; e todo link interno
+resolve. A subida real do compose passou para a Sprint 1: o Docker não estava em execução na
+conferência.
 
 ### Sprint 1 — Segurança (F1)
 
@@ -376,26 +420,29 @@ Objetivo: ninguém entra sem token, e os três serviços sobem no compose.
 
 - [ ] `plan.md` e `tasks.md` de F1, dizendo serviço e camada de cada classe
 - [ ] `Dockerfile` com um alvo por serviço; serviços no compose (portas 8081, 8082, 8083)
+- [ ] Ensaiar `docker compose up` com os bancos, os dois brokers e os três serviços (pendência da Sprint 0)
 - [ ] Teste de contexto de cada serviço com Testcontainers (sobe com banco e brokers)
 - [ ] Agendamento — domínio `Usuario`, `Perfil` e pessoas; porta `ICredencialReader`; `CarregarCredencialUseCase` e `EmitirTokenUseCase`
 - [ ] Agendamento — `V1__identidade_e_cadastros.sql` com perfis, cadastros e usuários de demonstração em BCrypt
 - [ ] Agendamento — `UserDetailsService` na infraestrutura chamando o adapter; duas cadeias de filtros (Basic só no `/auth/token`, JWT no resto)
 - [ ] Agendamento — `JwtTokenEncoder` (Nimbus) atrás de `ITokenEncoder`; chaves RSA geradas com OpenSSL e montadas por volume
 - [ ] Histórico — resource server com a chave pública, sem tabela de usuários (F1 FR-011)
+- [ ] README — gerar o par RSA com OpenSSL em `certs/`: a privada só no agendamento, a pública só no histórico
 - [ ] Testes F1 CA1–CA14 nos dois serviços
 
-Pronto quando: todos os critérios de F1 passam, os três serviços sobem no compose e as regras ArchUnit continuam verdes.
+Pronto quando: todos os critérios de F1 passam, os três serviços sobem no compose e as regras ArchUnit e o CI continuam verdes.
 
 ### Sprint 2 — Agendamento REST (F2, F3)
 
 Objetivo: médicos e enfermeiros criam e alteram consultas pela API REST, com as regras no domínio.
 
+- [ ] Confirmar com o professor a leitura do ADR-005 e o uso dos dois brokers ([riscos](#riscos-e-pendências))
 - [ ] `plan.md` e `tasks.md` de F2 e F3
-- [ ] Domínio `Consulta` com transições (FR-013 da F3) e `Atendimento`; exceções de domínio
+- [ ] Domínio `Consulta` com transições (FR-013 da F3) e `Atendimento` no mesmo agregado ([ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md)); exceções de domínio; limite de tamanho das observações
 - [ ] Use cases `AgendarConsulta`, `BuscarConsulta`, `RemarcarConsulta`, `CancelarConsulta`, `RegistrarAtendimento`
-- [ ] `V2__consulta_e_atendimento.sql` com índice único parcial da RN2; `V3__evento_publicado.sql`
-- [ ] Caixa de saída: anúncio e entregas por canal na mesma unidade; publicação após o commit; uma varredura por canal
-- [ ] Publicadores `AnuncioPublisherRabbit` e `AnuncioPublisherKafka` (infraestrutura)
+- [ ] `V2__consulta_e_atendimento.sql` com índice único parcial da RN2; `V3__evento_publicado.sql` com `evento_publicado` e `evento_entrega`
+- [ ] Caixa de saída: anúncio e entregas por canal na mesma unidade; publicação após o commit; uma varredura por canal a cada 5 s, lote de até 100; decidir `FOR UPDATE SKIP LOCKED`
+- [ ] Publicadores `AnuncioPublisherKafka` (`infrastructure.messaging.kafka`, chave `consultaId`, com teste que confere a chave) e `AnuncioPublisherRabbit` (`infrastructure.messaging.rabbitmq`)
 - [ ] `ConsultaRestController` com `@PreAuthorize`, `ETag`/`If-Match`, `ProblemDetail` e springdoc
 - [ ] Testes de unidade do domínio e dos use cases sem Spring; MockMvc por perfil; Testcontainers para a persistência
 
@@ -408,14 +455,16 @@ Objetivo: agendar ou alterar uma consulta gera e-mail no Mailpit, sem acoplar os
 
 - [ ] `plan.md` e `tasks.md` de F4
 - [ ] Topologia como `@Bean`: exchange, filas, bindings, DLX e DLQ
-- [ ] `ConsultaAnuncioListener` (messaging) → `NotificacaoService` → `NotificacaoRepository` (MongoDB)
-- [ ] Changelogs Mongock: validadores `$jsonSchema`, índice único parcial do lembrete, TTL de `evento_processado`
-- [ ] `LembreteScheduler` a cada minuto, reservando por `findOneAndUpdate` (PENDENTE → ENVIANDO)
-- [ ] Retry do listener (3 tentativas, backoff) e rejeição sem reenfileirar
+- [ ] `ConsultaAnuncioListener` (messaging) → `NotificacaoService` → `NotificacaoRepository` (MongoDB), gravando avisos tipados: `CONFIRMACAO`, `ALTERACAO`, `CANCELAMENTO`, `LEMBRETE_24H` ([ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md))
+- [ ] Provar o Mongock com Testcontainers; depois, changelogs com validadores `$jsonSchema`, índice único parcial do lembrete e TTL de `evento_processado`
+- [ ] `LembreteScheduler` a cada minuto e `EnvioService`, reservando por `findOneAndUpdate` (PENDENTE → ENVIANDO); decidir o tratamento do que fica preso em `ENVIANDO`
+- [ ] `EmailSender` com timeout de 5 s, `Retry` e circuit breaker do Resilience4j; `FALHA` depois de 3 ciclos ([parâmetros](#parâmetros-técnicos))
+- [ ] Retry do listener (3 tentativas: 1, 2 e 4 s) e rejeição sem reenfileirar para a DLQ
 - [ ] Testes com Testcontainers (RabbitMQ + MongoDB) e Awaitility
 
 Pronto quando: "agendar, ver o e-mail, parar o serviço, agendar de novo, religar e ver o segundo
-e-mail" funciona.
+e-mail" funciona, e derrubar o Mailpit não derruba o serviço: os avisos ficam `PENDENTE` e saem
+quando ele volta.
 
 ### Sprint 4 — Histórico GraphQL (F5)
 
@@ -424,11 +473,11 @@ Objetivo: consultas flexíveis sobre o histórico, inclusive "só as futuras".
 - [ ] `plan.md` e `tasks.md` de F5
 - [ ] `V1__historico_de_consultas.sql`; entidades `ConsultaHistorico`, `PacienteHistorico`, `MedicoHistorico`
 - [ ] Tópico compactado e DLT declarados como `@Bean` (`NewTopic`)
-- [ ] `ConsultaAnuncioListener` (`@KafkaListener`, grupo `historico-service`) → `AtualizacaoHistoricoService`: upsert por consulta, descartando versão menor ou igual; offset confirmado após o commit
+- [ ] `ConsultaAnuncioListener` (`@KafkaListener`, grupo `historico-service`) → `AtualizacaoHistoricoService`: upsert por consulta, descartando versão menor ou igual; offset confirmado manualmente após o commit; 3 tentativas (1, 2 e 4 s) e depois `.DLT`
 - [ ] Teste de reconstrução: apagar o banco, voltar o offset, comparar (F5 CA17)
 - [ ] `HistoricoGraphQlController` com `@QueryMapping` e `@BatchMapping`, sem regra de negócio
 - [ ] `HistoricoService` com a regra do PACIENTE (identificação lida do token)
-- [ ] `DataFetcherExceptionResolverAdapter` para `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`
+- [ ] `GraphQlExceptionResolver` (`DataFetcherExceptionResolverAdapter`) para `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`
 - [ ] Testes com `HttpGraphQlTester`, incluindo o que conta consultas ao banco
 
 Pronto quando: F5 passa, a consulta "só futuras" responde no GraphiQL e o histórico se
@@ -438,12 +487,15 @@ reconstrói a partir do tópico.
 
 Objetivo: o sistema degrada com controle e dá para ver o que acontece.
 
-- [ ] Circuit breaker e retry no envio de e-mail (Resilience4j), com fallback que mantém PENDENTE
 - [ ] Actuator `health`, `info`, `prometheus` nos três, com saúde do banco e do broker de cada serviço
+- [ ] Métricas: entregas pendentes e atrasadas da caixa de saída (alerta a partir da 10.ª tentativa), *consumer lag* do histórico, notificações por estado e estado do circuito do SMTP
+- [ ] Expurgo diário das entregas `PUBLICADO` com mais de 7 dias
+- [ ] Procedimentos de reprocessamento no README: DLT pelo Kafka UI, DLQ pelo painel do RabbitMQ
 - [ ] Logs com `consultaId` e `eventId` no MDC
 - [ ] Opcional: Prometheus e Grafana no compose; gateway na frente dos serviços
 
-Pronto quando: derrubar o Mailpit não derruba as notificações, e os lembretes saem quando ele volta.
+Pronto quando: uma entrega atrasada e uma mensagem na DLQ, provocadas de propósito, aparecem nas
+métricas e são recuperadas pelos procedimentos do README.
 
 ### Sprint 6 — Qualidade e entrega (F6, parte 2)
 
@@ -452,6 +504,7 @@ Objetivo: um professor clona, sobe e valida cada requisito em menos de 15 minuto
 - [ ] Collection Postman: pastas por perfil (REST e GraphQL) e cenários negativos, inclusive 412
 - [ ] README completo (roteiro abaixo)
 - [ ] OWASP ZAP baseline contra o agendamento; relatório no repositório
+- [ ] Conciliar a F6 FR-013 com o histórico mantido ([riscos](#riscos-e-pendências))
 - [ ] Revisão contra o checklist de entrega; tag `v1.0.0`
 
 Pronto quando: um clone novo em outra máquina roda de ponta a ponta só com o README.

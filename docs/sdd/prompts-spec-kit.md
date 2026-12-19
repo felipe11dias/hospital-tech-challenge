@@ -54,7 +54,7 @@ Ordem canônica do fluxo, fixada na constituição:
 > deles não produziria a spec atual. Para regerar uma spec hoje, use o texto da seção *Input* da
 > própria `spec.md`.
 
-### Sprint 1 — esqueletos e segurança (F1)
+### Sprint 1 — segurança (F1)
 
 | Prompt | Comando | Saída |
 | --- | --- | --- |
