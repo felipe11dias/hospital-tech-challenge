@@ -89,7 +89,12 @@ class AgendamentoServiceApplicationIT {
         HttpResponse<String> resposta = get("/api/v1/nao-existe", TokensDeTeste.medico());
 
         assertThat(resposta.statusCode()).isEqualTo(404);
-        assertThat(resposta.body()).contains("\"status\":404");
+        assertThat(resposta.headers().firstValue("Content-Type")).hasValueSatisfying(
+                tipo -> assertThat(tipo).startsWith("application/problem+json"));
+        assertThat(resposta.body())
+                .contains("\"type\":\"https://hospital.example/problemas/nao-encontrado\"")
+                .contains("\"status\":404")
+                .doesNotContain("static resource");
     }
 
     private HttpResponse<String> get(String caminho, String token) throws IOException, InterruptedException {

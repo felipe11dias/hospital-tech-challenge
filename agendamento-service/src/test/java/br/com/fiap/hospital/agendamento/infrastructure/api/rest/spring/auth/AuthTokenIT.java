@@ -192,6 +192,23 @@ class AuthTokenIT {
         assertThat(resposta.statusCode()).isEqualTo(401);
     }
 
+    @Test
+    void outroMetodoNaRotaDoTokenRecebe405ComAllowPost() throws Exception {
+        String basic = Base64.getEncoder().encodeToString("dr.house:Senha@Medico1".getBytes(StandardCharsets.UTF_8));
+        HttpResponse<String> comCredenciais = http.send(HttpRequest.newBuilder(endereco())
+                .header("Authorization", "Basic " + basic).GET().build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> semCredenciais = http.send(HttpRequest.newBuilder(endereco()).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        for (HttpResponse<String> resposta : List.of(comCredenciais, semCredenciais)) {
+            assertThat(resposta.statusCode()).isEqualTo(405);
+            assertThat(resposta.headers().firstValue("Allow")).contains("POST");
+            assertThat(resposta.body())
+                    .contains("\"type\":\"https://hospital.example/problemas/metodo-nao-permitido\"")
+                    .doesNotContain("token");
+        }
+    }
+
     private HttpResponse<String> pedirToken(String login, String senha) throws IOException, InterruptedException {
         String basic = Base64.getEncoder().encodeToString((login + ":" + senha).getBytes(StandardCharsets.UTF_8));
         return http.send(HttpRequest.newBuilder(endereco())

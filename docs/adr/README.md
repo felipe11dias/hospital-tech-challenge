@@ -24,6 +24,8 @@ tomada.
 | [ADR-013](ADR-013-identidade-perfis-e-cadastro-por-tipo-de-pessoa.md) | Identidade: perfis por tabela de papéis, cadastro por tipo de pessoa e autoria por referência | agendamento | Aceita |
 | [ADR-014](ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md) | Notificação tipada, e o atendimento em tabela própria | notificações, agendamento | Aceita |
 | [ADR-015](ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md) | Um banco independente por serviço, e MongoDB nas notificações | todos | Aceita |
+| [ADR-016](ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md) | Suíte de testes completa e verde ao fim de cada sprint | todos | Aceita |
+| [ADR-017](ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md) | Collection e prints do Postman ao fim de cada sprint | todos | Aceita |
 
 ## Referências
 
