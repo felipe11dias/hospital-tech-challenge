@@ -151,14 +151,14 @@ class AuthTokenIT {
                         now(), now(), 'teste', 'teste')""");
         jdbc.update("""
                 INSERT INTO user_account (id, login, password_hash, doctor_id, created_at, last_updated_at, created_by, last_updated_by)
-                SELECT 'd1000000-0000-4000-8000-000000000099', 'paciente.sem.cadastro', password_hash,
+                SELECT 'd1000000-0000-4000-8000-000000000099', 'patient.without.record', password_hash,
                        'b1000000-0000-4000-8000-000000000099', now(), now(), 'teste', 'teste'
                   FROM user_account WHERE login = 'dr.house'""");
         jdbc.update("""
                 INSERT INTO user_role (user_id, role_id)
                 SELECT 'd1000000-0000-4000-8000-000000000099', id FROM role WHERE name = 'ROLE_PATIENT'""");
 
-        HttpResponse<String> response = requestToken("paciente.sem.cadastro", "Senha@Medico1");
+        HttpResponse<String> response = requestToken("patient.without.record", "Senha@Medico1");
 
         assertThat(response.statusCode()).isEqualTo(500);
         assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(

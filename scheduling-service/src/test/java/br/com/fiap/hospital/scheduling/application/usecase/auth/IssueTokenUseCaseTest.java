@@ -52,11 +52,11 @@ class IssueTokenUseCaseTest {
     @Test
     void patientWithoutPatientRecordDoesNotReceiveToken() {
         User inconsistent = User.reconstitute(UUID.fromString("d1000000-0000-4000-8000-000000000009"),
-                "paciente.sem.cadastro", "$2a$10$hash", Role.PATIENT,
+                "patient.without.record", "$2a$10$hash", Role.PATIENT,
                 null, UUID.fromString("b1000000-0000-4000-8000-000000000009"), null);
 
         assertThatThrownBy(() -> IssueTokenUseCase.create(login -> Optional.of(inconsistent), tokens, clock)
-                .run("paciente.sem.cadastro"))
+                .run("patient.without.record"))
                 .isInstanceOf(InconsistentDataException.class);
         assertThat(tokens.calls).isEmpty();
     }
@@ -64,11 +64,11 @@ class IssueTokenUseCaseTest {
     @Test
     void doctorLinkedToPatientDoesNotReceiveToken() {
         User inconsistent = User.reconstitute(UUID.fromString("d1000000-0000-4000-8000-000000000008"),
-                "medico.errado", "$2a$10$hash", Role.DOCTOR,
+                "doctor.mismatch", "$2a$10$hash", Role.DOCTOR,
                 UUID.fromString("a1000000-0000-4000-8000-000000000001"), null, null);
 
         assertThatThrownBy(() -> IssueTokenUseCase.create(login -> Optional.of(inconsistent), tokens, clock)
-                .run("medico.errado"))
+                .run("doctor.mismatch"))
                 .isInstanceOf(InconsistentDataException.class);
         assertThat(tokens.calls).isEmpty();
     }

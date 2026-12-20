@@ -104,7 +104,7 @@ class UserTest {
 
     @Test
     void patientWithoutPatientRecordIsInconsistentData() {
-        User inconsistent = User.reconstitute(ID, "paciente.sem.cadastro", HASH, Role.PATIENT, null, DOCTOR, null);
+        User inconsistent = User.reconstitute(ID, "patient.without.record", HASH, Role.PATIENT, null, DOCTOR, null);
 
         assertThatThrownBy(inconsistent::patientIdentification)
                 .isInstanceOf(InconsistentDataException.class)
@@ -122,7 +122,7 @@ class UserTest {
 
     @Test
     void doctorLinkedToPatientIsInconsistentData() {
-        User inconsistent = User.reconstitute(ID, "medico.errado", HASH, Role.DOCTOR, PATIENT, null, null);
+        User inconsistent = User.reconstitute(ID, "doctor.mismatch", HASH, Role.DOCTOR, PATIENT, null, null);
 
         assertThatThrownBy(inconsistent::checkPersonMatchesRole)
                 .isInstanceOf(InconsistentDataException.class)
@@ -131,14 +131,14 @@ class UserTest {
 
     @Test
     void nurseLinkedToDoctorIsInconsistentData() {
-        User inconsistent = User.reconstitute(ID, "enfermeiro.errado", HASH, Role.NURSE, null, DOCTOR, null);
+        User inconsistent = User.reconstitute(ID, "nurse.mismatch", HASH, Role.NURSE, null, DOCTOR, null);
 
         assertThatThrownBy(inconsistent::checkPersonMatchesRole).isInstanceOf(InconsistentDataException.class);
     }
 
     @Test
     void patientLinkedToDoctorFailsTheCheck() {
-        User inconsistent = User.reconstitute(ID, "paciente.errado", HASH, Role.PATIENT, null, DOCTOR, null);
+        User inconsistent = User.reconstitute(ID, "patient.mismatch", HASH, Role.PATIENT, null, DOCTOR, null);
 
         assertThatThrownBy(inconsistent::checkPersonMatchesRole).isInstanceOf(InconsistentDataException.class);
     }
@@ -146,7 +146,7 @@ class UserTest {
     @Test
     void equalityById() {
         User one = User.reconstitute(ID, "dr.house", HASH, Role.DOCTOR, null, DOCTOR, null);
-        User other = User.reconstitute(ID, "outro.login", HASH, Role.DOCTOR, null, DOCTOR, null);
+        User other = User.reconstitute(ID, "other.login", HASH, Role.DOCTOR, null, DOCTOR, null);
 
         assertThat(one).isEqualTo(other).hasSameHashCodeAs(other);
         assertThat(one.toString()).doesNotContain(HASH);

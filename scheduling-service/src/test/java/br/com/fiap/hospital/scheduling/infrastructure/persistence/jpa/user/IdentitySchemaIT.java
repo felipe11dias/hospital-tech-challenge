@@ -46,7 +46,7 @@ class IdentitySchemaIT {
     @Test
     void userWithoutPersonRecordIsRejected() {
         assertThatThrownBy(() -> execute("INSERT INTO user_account " + USER_COLUMNS
-                + " VALUES ('sem.pessoa', " + HASH + ", NULL, NULL, NULL, " + AUDIT_COLUMNS + ")"))
+                + " VALUES ('no.person', " + HASH + ", NULL, NULL, NULL, " + AUDIT_COLUMNS + ")"))
                 .isInstanceOf(SQLException.class)
                 .hasMessageContaining("ck_user_account_one_person");
     }
@@ -54,7 +54,7 @@ class IdentitySchemaIT {
     @Test
     void userWithTwoPersonRecordsIsRejected() {
         assertThatThrownBy(() -> execute("INSERT INTO user_account " + USER_COLUMNS
-                + " VALUES ('duas.pessoas', " + HASH + ", 'a1000000-0000-4000-8000-000000000001', "
+                + " VALUES ('two.people', " + HASH + ", 'a1000000-0000-4000-8000-000000000001', "
                 + DOCTOR_HOUSE + ", NULL, " + AUDIT_COLUMNS + ")"))
                 .isInstanceOf(SQLException.class)
                 .hasMessageContaining("ck_user_account_one_person");
@@ -63,7 +63,7 @@ class IdentitySchemaIT {
     @Test
     void twoUsersCannotPointToTheSamePerson() {
         assertThatThrownBy(() -> execute("INSERT INTO user_account " + USER_COLUMNS
-                + " VALUES ('outro.house', " + HASH + ", NULL, " + DOCTOR_HOUSE + ", NULL, " + AUDIT_COLUMNS + ")"))
+                + " VALUES ('other.house', " + HASH + ", NULL, " + DOCTOR_HOUSE + ", NULL, " + AUDIT_COLUMNS + ")"))
                 .isInstanceOf(SQLException.class)
                 .hasMessageContaining("uk_user_account_doctor");
     }
