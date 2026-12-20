@@ -8,10 +8,10 @@
 A Sprint 1 entregou a F1: o agendamento troca usuário e senha por um JWT RS256 de 1 hora, e os
 dois serviços com API só deixam passar token válido.
 
-- **agendamento-service** emite o token em `POST /api/v1/auth/token` (HTTP Basic só nessa rota) e
-  protege o resto com a cadeia JWT; o token do paciente traz o `pacienteId`.
-- **historico-service** verifica o token só com a chave pública, sem cadastro de usuários.
-- **notificacao-service** sobe com o seu MongoDB; não tem API.
+- **scheduling-service** emite o token em `POST /api/v1/auth/token` (HTTP Basic só nessa rota) e
+  protege o resto com a cadeia JWT; o token do paciente traz o `patientId`.
+- **history-service** verifica o token só com a chave pública, sem cadastro de usuários.
+- **notification-service** sobe com o seu MongoDB; não tem API.
 - Os três serviços sobem no `docker compose`, cada um com só a chave que lhe cabe.
 
 Os 14 critérios de aceite (CA1 a CA14) têm teste nomeado `F1_CA<n>_…`, e as 56 tarefas de
@@ -22,11 +22,11 @@ Os 14 critérios de aceite (CA1 a CA14) têm teste nomeado `F1_CA<n>_…`, e as 
 | Fase | Tarefas | Resultado | Merge na `main` |
 | --- | --- | --- | --- |
 | Preparação | T001–T006 | Perfis `local` dos três serviços, `.env.example` com os caminhos das chaves, `Dockerfile` com um alvo por serviço e os três serviços no compose | `ac990e1` |
-| Fundação | T007–T021 | Migração `V1__identidade_e_cadastros.sql` com a carga de demonstração, `Usuario` e `Perfil` no domínio, BCrypt de custo 10, chaves RSA e JWT, respostas 401 e 403 em `ProblemDetail`, cadeia JWT e testes de contexto | `da15281`, `c3e9147` |
+| Fundação | T007–T021 | Migração `V1__identity_and_people.sql` com a carga de demonstração, `User` e `Role` no domínio, BCrypt de custo 10, chaves RSA e JWT, respostas 401 e 403 em `ProblemDetail`, cadeia JWT e testes de contexto | `da15281`, `c3e9147` |
 | US1 | T022–T035 | Emissão do token pela Arquitetura Limpa: portas, casos de uso, gateways, persistência JPA, cadeia Basic e `AuthRestController` | `6b5ae10` |
-| US2 | T036–T040 | `Usuario.identificacaoDePaciente()`, claim `pacienteId` só no PACIENTE e 500 `dados-inconsistentes` para o PACIENTE sem cadastro de paciente | `58f52a1` |
+| US2 | T036–T040 | `User.patientIdentification()`, claim `patientId` só no PATIENT e 500 `inconsistent-data` para o PATIENT sem cadastro de paciente | `58f52a1` |
 | US3 | T041–T046 | Segurança do histórico com a chave pública e testes de CA7 a CA10 nos dois serviços | `905e64e` |
-| US4 | T047–T051 | Classe `Permissoes` com a matriz do agendamento, testes de CA11 a CA14 e a regra de `@PreAuthorize` | `9c91fff` |
+| US4 | T047–T051 | Classe `Permissions` com a matriz do agendamento, testes de CA11 a CA14 e a regra de `@PreAuthorize` | `9c91fff` |
 | Fechamento | T052–T056 | Ensaio do quickstart, documentos, análise de consistência e README | `cbbf90a` |
 | Validação de ponta a ponta | — | Collection do Postman com 34 requisições e os prints, correção do 405 e do 404, testes do perfil `local` e os ADR-016 e ADR-017 ([seção 8](#8-validação-de-ponta-a-ponta)) | branch `feature/sprint-1-validacao-e-collection` |
 
@@ -40,8 +40,8 @@ Feito em 2026-12-19 com o [quickstart](../../specs/001-autenticacao/quickstart.m
 | --- | --- | --- |
 | 1 | `openssl genpkey` e `openssl rsa -pubout` | par gerado; a privada em PKCS#8 |
 | 2 | `docker compose up --build -d` | 10 contêineres; infraestrutura `healthy`; `status` `UP` nos três serviços |
-| 3 | Token dos três perfis | `200`, `tipo` `Bearer`, `expiraEm` 1 h à frente, `exp - iat = 3600`, `roles` e `uid` de cada um; `pacienteId` só no da `paciente.maria` (CA1, CA2, CA5, CA6) |
-| 4 | Senha errada e usuário inexistente | `401` com `WWW-Authenticate: Basic realm="agendamento"`; respostas idênticas, fora a data (CA3, CA4) |
+| 3 | Token dos três perfis | `200`, `type` `Bearer`, `expiresAt` 1 h à frente, `exp - iat = 3600`, `roles` e `uid` de cada um; `patientId` só no da `paciente.maria` (CA1, CA2, CA5, CA6) |
+| 4 | Senha errada e usuário inexistente | `401` com `WWW-Authenticate: Basic realm="scheduling"`; respostas idênticas, fora a data (CA3, CA4) |
 | 5 | Token nos dois serviços | histórico: sem token `401`, com token `404`, token alterado `401`; agendamento sem token `401` (CA7, CA9, CA10) |
 | 6 | Arranque sem chave | agendamento e histórico saem com código 1 e a mensagem "Chave … do JWT não encontrada" |
 | 7 | `./mvnw -B -ntp verify` | **BUILD SUCCESS**: 114 testes no agendamento, 25 no histórico, 13 nas notificações (119 no agendamento depois da correção da T055) |
@@ -59,7 +59,7 @@ Feito em 2026-12-19 com o [quickstart](../../specs/001-autenticacao/quickstart.m
 | Tudo sobe no compose (RNF2) | seção 2 do ensaio | os três serviços e a infraestrutura de pé; pendência da Sprint 0 resolvida |
 | Sem dado pessoal nos documentos | busca por e-mail e RM nos arquivos alterados | nenhum |
 | Cada situação com teste automatizado ([ADR-016](../adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)) | [matriz de situações](#82-matriz-de-situações) | 38 situações, todas com teste; 124 + 27 + 15 testes verdes |
-| Collection e prints em dia ([ADR-017](../adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md)) | `postman/ferramentas/executar.sh`, duas vezes seguidas | 34 requisições, 122 verificações, 0 falhas nas duas execuções; 34 prints |
+| Collection e prints em dia ([ADR-017](../adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md)) | `postman/tools/run.sh`, duas vezes seguidas | 34 requisições, 122 verificações, 0 falhas nas duas execuções; 34 prints |
 
 ## 5. Decisões tomadas durante a sprint
 
@@ -84,12 +84,12 @@ ADR-017 vieram depois, da validação de ponta a ponta, e mudam o fechamento das
   então o Spring Data só acha as entidades e os repositórios com `@EnableJpaRepositories` e
   `@EntityScan` apontados para `persistence.jpa`.
 - **Ordem de dois pares de commits.** A T016 (apoio de testes) entrou antes da T015, que a usa; a
-  T033 (composição) entrou antes da T031, que liga o `ICredencialReader`. Assim cada commit mantém
+  T033 (composição) entrou antes da T031, que liga o `ICredentialReader`. Assim cada commit mantém
   o build verde.
 - **Coerência entre perfil e cadastro.** O banco já exige exatamente um vínculo de pessoa, mas
-  não enxerga o perfil. A primeira versão conferia só o PACIENTE sem paciente; a análise da T055
-  mostrou que um MEDICO vinculado a um paciente receberia token, contra a FR-013. A conferência
-  passou a valer para os três perfis (`Usuario.conferirCadastroDoPerfil()`), no domínio, e responde
+  não enxerga o perfil. A primeira versão conferia só o PATIENT sem paciente; a análise da T055
+  mostrou que um DOCTOR vinculado a um paciente receberia token, contra a FR-013. A conferência
+  passou a valer para os três perfis (`User.checkPersonMatchesRole()`), no domínio, e responde
   500, porque o defeito é do dado, não do pedido.
 
 - **Outro método na rota do token.** A cadeia Basic negava tudo que não fosse POST, e um `GET`
@@ -122,7 +122,7 @@ Depois, seguir as seções 3 a 6 do [quickstart](../../specs/001-autenticacao/qu
 rodar a collection inteira (roteiro em [`postman/README.md`](../../postman/README.md)):
 
 ```powershell
-sh postman/ferramentas/executar.sh
+sh postman/tools/run.sh
 ```
 
 ## 8. Validação de ponta a ponta
@@ -136,10 +136,10 @@ Postman, prevista para a Sprint 6, foi antecipada.
 
 | Achado | Antes | Depois | Teste que passou a provar |
 | --- | --- | --- | --- |
-| `GET` na rota do token | 403 `acesso-negado`, "O seu perfil não permite esta operação" | 405 `metodo-nao-permitido`, `Allow: POST` | `AuthTokenIT.outroMetodoNaRotaDoTokenRecebe405ComAllowPost` |
-| Rota inexistente com token válido | 404 com "No static resource …", sem `type` | 404 `nao-encontrado`, em português | `AgendamentoServiceApplicationIT.aceitaTokenValidoERespondeRotaInexistenteComProblemDetail` |
-| Rotas abertas no perfil `local` | sem teste | provadas nos três serviços | `RotasPublicasDoPerfilLocalIT` (agendamento e histórico), `ActuatorDoPerfilLocalIT` (notificações) |
-| Teste do health dependia do ambiente | o teste novo do perfil `local` esperava `UP`, que só sai com o RabbitMQ de pé; passou na máquina com o compose ligado e falhou no CI | prova que o health abre sem token e que `/actuator/health/db` está `UP`; o build passa com o compose parado | o mesmo `RotasPublicasDoPerfilLocalIT`, nos dois serviços |
+| `GET` na rota do token | 403 `access-denied`, "O seu perfil não permite esta operação" | 405 `method-not-allowed`, `Allow: POST` | `AuthTokenIT.otherMethodOnTokenRouteReceives405WithAllowPost` |
+| Rota inexistente com token válido | 404 com "No static resource …", sem `type` | 404 `not-found`, em português | `SchedulingServiceApplicationIT.acceptsValidTokenAndAnswersUnknownRouteWithProblemDetail` |
+| Rotas abertas no perfil `local` | sem teste | provadas nos três serviços | `LocalProfilePublicRoutesIT` (agendamento e histórico), `LocalProfileActuatorIT` (notificações) |
+| Teste do health dependia do ambiente | o teste novo do perfil `local` esperava `UP`, que só sai com o RabbitMQ de pé; passou na máquina com o compose ligado e falhou no CI | prova que o health abre sem token e que `/actuator/health/db` está `UP`; o build passa com o compose parado | o mesmo `LocalProfilePublicRoutesIT`, nos dois serviços |
 
 Desde então, o build local que fecha a sprint roda com o compose parado, como no CI, para não
 confundir o ambiente da máquina com o do teste.
@@ -156,43 +156,43 @@ collection, quando ela se alcança por HTTP.
 
 | # | Situação | Teste automatizado (camada) | Print |
 | --- | --- | --- | --- |
-| 1 | Médico recebe token com perfil, `uid` e validade de 1 hora | `AuthTokenIT.F1_CA1_…` (HTTP); `EmitirTokenUseCaseTest.F1_CA1_…` (application) | [01](../../postman/prints/01-token-do-medico.png) |
-| 2 | Enfermeira recebe token com o perfil ENFERMEIRO | `AuthTokenIT.F1_CA2_…` | [02](../../postman/prints/02-token-da-enfermeira.png) |
-| 3 | Paciente recebe token com `pacienteId` | `AuthTokenIT.F1_CA5_…`; `TokenGatewayTest.F1_CA5_…` (adapter) | [03](../../postman/prints/03-token-da-paciente.png) |
-| 4 | Médico e enfermeira não recebem `pacienteId` | `AuthTokenIT.F1_CA6_…`; `TokenGatewayTest.F1_CA6_…`; `UsuarioTest.identificacaoDePaciente…` (domain) | [01](../../postman/prints/01-token-do-medico.png) |
-| 5 | Claims do contrato; `roles` sem prefixo `ROLE_` | `TokenGatewayTest.montaOsClaimsDoContrato`, `rolesNuncaLevaOPrefixo` | [01](../../postman/prints/01-token-do-medico.png) |
+| 1 | Médico recebe token com perfil, `uid` e validade de 1 hora | `AuthTokenIT.F1_CA1_…` (HTTP); `IssueTokenUseCaseTest.F1_CA1_…` (application) | [01](../../postman/prints/01-token-do-medico.png) |
+| 2 | Enfermeira recebe token com o perfil NURSE | `AuthTokenIT.F1_CA2_…` | [02](../../postman/prints/02-token-da-enfermeira.png) |
+| 3 | Paciente recebe token com `patientId` | `AuthTokenIT.F1_CA5_…`; `TokenGatewayTest.F1_CA5_…` (adapter) | [03](../../postman/prints/03-token-da-paciente.png) |
+| 4 | Médico e enfermeira não recebem `patientId` | `AuthTokenIT.F1_CA6_…`; `TokenGatewayTest.F1_CA6_…`; `UserTest.doctorPatientIdentificationIsEmpty` e `nursePatientIdentificationIsEmpty` (domain) | [01](../../postman/prints/01-token-do-medico.png) |
+| 5 | Claims do contrato; `roles` sem prefixo `ROLE_` | `TokenGatewayTest.buildsTheContractClaims`, `rolesNeverCarryThePrefix` | [01](../../postman/prints/01-token-do-medico.png) |
 | 6 | Senha errada: 401 sem token | `AuthTokenIT.F1_CA3_…` | [41](../../postman/prints/41-token-com-senha-errada.png) |
-| 7 | Usuário inexistente: a mesma resposta da senha errada | `AuthTokenIT.F1_CA4_…`; `CarregarCredencialUseCaseTest.loginInexistenteDevolveVazio` | [42](../../postman/prints/42-token-de-usuario-inexistente.png) |
-| 8 | Pedido de token sem credenciais | `AuthTokenIT.semCabecalhoBasicRecebeAMesmaResposta` | [43](../../postman/prints/43-token-sem-credenciais.png) |
-| 9 | Token não serve para pedir outro token | `AuthTokenIT.tokenNaoServeParaPedirOutroToken` | [44](../../postman/prints/44-token-pedido-com-bearer.png) |
-| 10 | Outro método na rota do token: 405 | `AuthTokenIT.outroMetodoNaRotaDoTokenRecebe405ComAllowPost` | [45](../../postman/prints/45-get-na-rota-do-token.png) |
-| 11 | Cadastro de outro tipo que o do perfil: 500 `dados-inconsistentes` | `AuthTokenIT.pacienteSemCadastroDePacienteRecebe500DadosInconsistentes`; `EmitirTokenUseCaseTest` (dois casos); `UsuarioTest` (quatro casos) | [55](../../postman/prints/55-token-de-usuario-com-cadastro-de-outro-tipo.png) |
-| 12 | Login em branco não consulta o banco | `CarregarCredencialUseCaseTest.loginEmBrancoDevolveVazioSemConsultar` | — (o Basic exige login) |
-| 13 | Senha acima de 72 bytes não vira hash | `PasswordEncoderConfigTest.recusarSenhaAcimaDeSetentaEDoisBytes`, `aceitarSenhaDeAteSetentaEDoisBytes` | — (não há cadastro pela API) |
-| 14 | Senha de demonstração confere com o hash da `V1` | `PasswordEncoderConfigTest.conferirASenhaDeDemonstracaoContraOHashDaMigracao` | [01](../../postman/prints/01-token-do-medico.png) a [03](../../postman/prints/03-token-da-paciente.png) |
-| 15 | Agendamento sem token: 401 Bearer | `ProtecaoDasRotasIT.F1_CA7_…`; `AgendamentoServiceApplicationIT.recusaRequisicaoSemTokenComProblemDetail` | [46](../../postman/prints/46-agendamento-sem-token.png) |
-| 16 | Agendamento com token adulterado ou de outra chave: 401 | `ProtecaoDasRotasIT.F1_CA9_…` | [47](../../postman/prints/47-agendamento-com-token-adulterado.png), [48](../../postman/prints/48-agendamento-com-token-de-outra-chave.png) |
-| 17 | Agendamento com token expirado: 401 | `ProtecaoDasRotasIT.F1_CA8_…` | [49](../../postman/prints/49-agendamento-com-token-expirado.png) |
-| 18 | A recusa não diz o motivo | `ProtecaoDasRotasIT.aRecusaNaoDizOMotivo` | [46](../../postman/prints/46-agendamento-sem-token.png) a [49](../../postman/prints/49-agendamento-com-token-expirado.png) |
-| 19 | Token válido passa pela cadeia JWT do agendamento | `ProtecaoDasRotasIT.tokenValidoPassaDoFiltro` | [12](../../postman/prints/12-agendamento-aceita-o-token-do-medico.png), [22](../../postman/prints/22-agendamento-aceita-o-token-da-enfermeira.png), [32](../../postman/prints/32-agendamento-aceita-o-token-da-paciente.png) |
-| 20 | Rota inexistente: 404 `nao-encontrado` | `AgendamentoServiceApplicationIT.aceitaTokenValidoERespondeRotaInexistenteComProblemDetail` | [12](../../postman/prints/12-agendamento-aceita-o-token-do-medico.png) |
-| 21 | Histórico sem token, com token adulterado, de outra chave ou expirado: 401 | `VerificacaoDoTokenIT.F1_CA7_…`, `F1_CA8_…`, `F1_CA9_…` | [50](../../postman/prints/50-historico-sem-token.png) a [53](../../postman/prints/53-historico-com-token-expirado.png) |
-| 22 | Histórico aceita o token sem cadastro de usuários | `VerificacaoDoTokenIT.F1_CA10_…`; regra `historico_nao_conhece_usuarios` | [11](../../postman/prints/11-historico-aceita-o-token-do-medico.png), [21](../../postman/prints/21-historico-aceita-o-token-da-enfermeira.png), [31](../../postman/prints/31-historico-aceita-o-token-da-paciente.png) |
-| 23 | Paciente não pode agendar: 403, não 401 | `PermissoesTest.F1_CA11_…`; `ProblemDetailAccessDeniedHandlerTest` | — (rota na Sprint 2) |
-| 24 | Enfermeira não registra atendimento; médico registra | `PermissoesTest.F1_CA12_…`, `F1_CA13_…` | — (rota na Sprint 2) |
-| 25 | Token sem `roles` não passa em nenhuma operação | `PermissoesTest.tokenSemRolesNaoPassaEmNenhumaOperacao` | — (rota na Sprint 2) |
-| 26 | Banco recusa segundo perfil para o mesmo usuário | `PerfilUnicoIT.F1_CA14_…` | — (restrição do banco) |
-| 27 | Banco recusa usuário sem cadastro, com dois cadastros ou dois usuários no mesmo cadastro | `IdentidadeSchemaIT` (três casos) | — (restrição do banco) |
-| 28 | Banco recusa perfil fora do domínio | `IdentidadeSchemaIT.perfilForaDoDominioERecusado` | — (restrição do banco) |
-| 29 | Todo hash gravado é BCrypt; um usuário por perfil na carga | `IdentidadeSchemaIT.todoHashDeSenhaGravadoEBCrypt`, `cargaDeDemonstracaoTemUmUsuarioPorPerfil` | — (dado do banco) |
-| 30 | Invariantes do usuário: login, perfil, hash e um só cadastro de pessoa | `UsuarioTest` (oito casos) | — (domínio) |
-| 31 | Leitura do usuário com perfil e vínculo pela persistência | `UsuarioDataSourceJpaIT`; `UsuarioGatewayTest` | [01](../../postman/prints/01-token-do-medico.png) a [03](../../postman/prints/03-token-da-paciente.png) |
-| 32 | Chave privada ausente, pasta no lugar dela ou fora do PKCS#8: o agendamento não sobe | `ContextoSemChavePrivadaIT`; `ChavesRsaTest` | — (o serviço nem sobe) |
-| 33 | Chave pública ausente, pasta no lugar dela ou fora do formato: o histórico não sobe | `ContextoSemChavePublicaIT` | — (o serviço nem sobe) |
-| 34 | Fora do perfil `local`, o Actuator exige token e o GraphiQL fica desligado | `AgendamentoServiceApplicationIT.actuatorExigeTokenForaDoPerfilLocal`; `HistoricoServiceApplicationIT` (dois casos) | — (o compose usa o perfil `local`) |
-| 35 | No perfil `local`, health, info, prometheus, OpenAPI e Swagger UI do agendamento abrem sem token, e a API não | `RotasPublicasDoPerfilLocalIT` (agendamento) | [61](../../postman/prints/61-agendamento-health.png) a [65](../../postman/prints/65-agendamento-swagger-ui.png) |
-| 36 | No perfil `local`, o Actuator do histórico abre sem token, e o GraphQL não | `RotasPublicasDoPerfilLocalIT` (histórico) | [69](../../postman/prints/69-historico-health.png) a [71](../../postman/prints/71-historico-prometheus.png) |
-| 37 | Notificações: Actuator com MongoDB, liveness, info e prometheus | `ActuatorDoPerfilLocalIT`; `NotificacaoServiceApplicationIT` | [66](../../postman/prints/66-notificacoes-health.png) a [68](../../postman/prints/68-notificacoes-prometheus.png) |
+| 7 | Usuário inexistente: a mesma resposta da senha errada | `AuthTokenIT.F1_CA4_…`; `LoadCredentialUseCaseTest.unknownLoginReturnsEmpty` | [42](../../postman/prints/42-token-de-usuario-inexistente.png) |
+| 8 | Pedido de token sem credenciais | `AuthTokenIT.noBasicHeaderReceivesSameResponse` | [43](../../postman/prints/43-token-sem-credenciais.png) |
+| 9 | Token não serve para pedir outro token | `AuthTokenIT.tokenCannotBeUsedToRequestAnotherToken` | [44](../../postman/prints/44-token-pedido-com-bearer.png) |
+| 10 | Outro método na rota do token: 405 | `AuthTokenIT.otherMethodOnTokenRouteReceives405WithAllowPost` | [45](../../postman/prints/45-get-na-rota-do-token.png) |
+| 11 | Cadastro de outro tipo que o do perfil: 500 `inconsistent-data` | `AuthTokenIT.patientWithoutPatientRecordReceives500InconsistentData`; `IssueTokenUseCaseTest` (dois casos); `UserTest` (quatro casos) | [55](../../postman/prints/55-token-de-usuario-com-cadastro-de-outro-tipo.png) |
+| 12 | Login em branco não consulta o banco | `LoadCredentialUseCaseTest.blankLoginReturnsEmptyWithoutQuerying` | — (o Basic exige login) |
+| 13 | Senha acima de 72 bytes não vira hash | `PasswordEncoderConfigTest.rejectsPasswordOverSeventyTwoBytes`, `acceptsPasswordUpToSeventyTwoBytes` | — (não há cadastro pela API) |
+| 14 | Senha de demonstração confere com o hash da `V1` | `PasswordEncoderConfigTest.demoPasswordMatchesTheMigrationHash` | [01](../../postman/prints/01-token-do-medico.png) a [03](../../postman/prints/03-token-da-paciente.png) |
+| 15 | Agendamento sem token: 401 Bearer | `RouteProtectionIT.F1_CA7_…`; `SchedulingServiceApplicationIT.rejectsRequestWithoutTokenWithProblemDetail` | [46](../../postman/prints/46-agendamento-sem-token.png) |
+| 16 | Agendamento com token adulterado ou de outra chave: 401 | `RouteProtectionIT.F1_CA9_…` | [47](../../postman/prints/47-agendamento-com-token-adulterado.png), [48](../../postman/prints/48-agendamento-com-token-de-outra-chave.png) |
+| 17 | Agendamento com token expirado: 401 | `RouteProtectionIT.F1_CA8_…` | [49](../../postman/prints/49-agendamento-com-token-expirado.png) |
+| 18 | A recusa não diz o motivo | `RouteProtectionIT.rejectionDoesNotTellTheReason` | [46](../../postman/prints/46-agendamento-sem-token.png) a [49](../../postman/prints/49-agendamento-com-token-expirado.png) |
+| 19 | Token válido passa pela cadeia JWT do agendamento | `RouteProtectionIT.validTokenPassesTheFilter` | [12](../../postman/prints/12-agendamento-aceita-o-token-do-medico.png), [22](../../postman/prints/22-agendamento-aceita-o-token-da-enfermeira.png), [32](../../postman/prints/32-agendamento-aceita-o-token-da-paciente.png) |
+| 20 | Rota inexistente: 404 `not-found` | `SchedulingServiceApplicationIT.acceptsValidTokenAndAnswersUnknownRouteWithProblemDetail` | [12](../../postman/prints/12-agendamento-aceita-o-token-do-medico.png) |
+| 21 | Histórico sem token, com token adulterado, de outra chave ou expirado: 401 | `TokenVerificationIT.F1_CA7_…`, `F1_CA8_…`, `F1_CA9_…` | [50](../../postman/prints/50-historico-sem-token.png) a [53](../../postman/prints/53-historico-com-token-expirado.png) |
+| 22 | Histórico aceita o token sem cadastro de usuários | `TokenVerificationIT.F1_CA10_…`; regra `history_does_not_know_users` | [11](../../postman/prints/11-historico-aceita-o-token-do-medico.png), [21](../../postman/prints/21-historico-aceita-o-token-da-enfermeira.png), [31](../../postman/prints/31-historico-aceita-o-token-da-paciente.png) |
+| 23 | Paciente não pode agendar: 403, não 401 | `PermissionsTest.F1_CA11_…`; `ProblemDetailAccessDeniedHandlerTest` | — (rota na Sprint 2) |
+| 24 | Enfermeira não registra atendimento; médico registra | `PermissionsTest.F1_CA12_…`, `F1_CA13_…` | — (rota na Sprint 2) |
+| 25 | Token sem `roles` não passa em nenhuma operação | `PermissionsTest.tokenWithoutRolesPassesNoOperation` | — (rota na Sprint 2) |
+| 26 | Banco recusa segundo perfil para o mesmo usuário | `SingleRoleIT.F1_CA14_…` | — (restrição do banco) |
+| 27 | Banco recusa usuário sem cadastro, com dois cadastros ou dois usuários no mesmo cadastro | `IdentitySchemaIT` (três casos) | — (restrição do banco) |
+| 28 | Banco recusa perfil fora do domínio | `IdentitySchemaIT.roleOutsideDomainIsRejected` | — (restrição do banco) |
+| 29 | Todo hash gravado é BCrypt; um usuário por perfil na carga | `IdentitySchemaIT.everyStoredPasswordHashIsBCrypt`, `demoSeedHasOneUserPerRole` | — (dado do banco) |
+| 30 | Invariantes do usuário: login, perfil, hash e um só cadastro de pessoa | `UserTest` (oito casos) | — (domínio) |
+| 31 | Leitura do usuário com perfil e vínculo pela persistência | `UserDataSourceJpaIT`; `UserGatewayTest` | [01](../../postman/prints/01-token-do-medico.png) a [03](../../postman/prints/03-token-da-paciente.png) |
+| 32 | Chave privada ausente, pasta no lugar dela ou fora do PKCS#8: o agendamento não sobe | `ContextWithoutPrivateKeyIT`; `RsaKeysTest` | — (o serviço nem sobe) |
+| 33 | Chave pública ausente, pasta no lugar dela ou fora do formato: o histórico não sobe | `ContextWithoutPublicKeyIT` | — (o serviço nem sobe) |
+| 34 | Fora do perfil `local`, o Actuator exige token e o GraphiQL fica desligado | `SchedulingServiceApplicationIT.actuatorRequiresTokenOutsideLocalProfile`; `HistoryServiceApplicationIT` (dois casos) | — (o compose usa o perfil `local`) |
+| 35 | No perfil `local`, health, info, prometheus, OpenAPI e Swagger UI do agendamento abrem sem token, e a API não | `LocalProfilePublicRoutesIT` (agendamento) | [61](../../postman/prints/61-agendamento-health.png) a [65](../../postman/prints/65-agendamento-swagger-ui.png) |
+| 36 | No perfil `local`, o Actuator do histórico abre sem token, e o GraphQL não | `LocalProfilePublicRoutesIT` (histórico) | [69](../../postman/prints/69-historico-health.png) a [71](../../postman/prints/71-historico-prometheus.png) |
+| 37 | Notificações: Actuator com MongoDB, liveness, info e prometheus | `LocalProfileActuatorIT`; `NotificationServiceApplicationIT` | [66](../../postman/prints/66-notificacoes-health.png) a [68](../../postman/prints/68-notificacoes-prometheus.png) |
 | 38 | Arquitetura de cada serviço | 57 regras ArchUnit (agendamento 30, histórico 15, notificações 12) | — (build) |
 
 **Totais.** Agendamento: 124 testes. Histórico: 27. Notificações: 15. São 166 testes no total,
@@ -202,4 +202,4 @@ contra 157 no fechamento.
 
 As [34 requisições](../../postman/README.md) cobrem as situações 1 a 22 e 35 a 37. Elas rodaram
 pelo Newman duas vezes seguidas, com 122 verificações e nenhuma falha. Os
-[34 prints](../../postman/prints/indice.md) saíram da última execução.
+[34 prints](../../postman/prints/index.md) saíram da última execução.

@@ -40,16 +40,16 @@ Specs: [F5](../../specs/005-historico-graphql/spec.md), [F1](../../specs/001-aut
 ## 3. Como o serviço implementa
 
 ```text
-br.com.fiap.hospital.historico
-├── controller   HistoricoGraphQlController   @QueryMapping, @BatchMapping — valida, autoriza, delega
-├── service      HistoricoService             período, paginação, acesso do paciente
-│                AtualizacaoHistoricoService  upsert por consulta, descarte por versão
-├── repository   ConsultaHistoricoRepository, PacienteHistoricoRepository, MedicoHistoricoRepository
-├── entity       ConsultaHistorico, PacienteHistorico, MedicoHistorico (@Entity)
-├── dto          ConsultaHistoricoDTO, PaginaHistoricoDTO, MedicoDTO, ConsultaAnuncio
-├── mapper       HistoricoMapper (entity → dto), escrito à mão
-├── messaging    ConsultaAnuncioListener (@KafkaListener, grupo historico-service) — delega ao service
-├── security     SecurityConfig (Resource Server, só chave pública), AcessoPaciente
+br.com.fiap.hospital.history
+├── controller   HistoryGraphQlController   @QueryMapping, @BatchMapping — valida, autoriza, delega
+├── service      HistoryService             período, paginação, acesso do paciente
+│                HistoryUpdateService  upsert por consulta, descarte por versão
+├── repository   AppointmentHistoryRepository, PatientHistoryRepository, DoctorHistoryRepository
+├── entity       AppointmentHistory, PatientHistory, DoctorHistory (@Entity)
+├── dto          AppointmentHistoryDTO, HistoryPageDTO, DoctorDTO, AppointmentAnnouncement
+├── mapper       HistoryMapper (entity → dto), escrito à mão
+├── messaging    AppointmentAnnouncementListener (@KafkaListener, grupo history-service) — delega ao service
+├── security     SecurityConfig (Resource Server, só chave pública), PatientAccess
 ├── exception    GraphQlExceptionResolver (BAD_REQUEST, FORBIDDEN, NOT_FOUND)
 └── config       GraphQlConfig (scalar DateTime), KafkaConfig (tópico compactado, DLT, retry)
 ```
@@ -67,25 +67,25 @@ mesma camada: as duas só falam com o serviço.
 ### Fluxo: leitura
 
 ```text
-POST /graphql  { historicoPaciente(pacienteId, periodo: FUTURAS) { ... medico { nome } } }
+POST /graphql  { patientHistory(patientId, period: UPCOMING) { ... doctor { name } } }
   SecurityConfig: JWT verificado com a chave pública (F1 FR-011)
-  HistoricoGraphQlController.historicoPaciente
-    → HistoricoService.historico(jwt, pacienteId, periodo, pagina, tamanho)
-        AcessoPaciente: PACIENTE só com o pacienteId do token (F5 FR-006, FR-007)
-        ConsultaHistoricoRepository: filtro e ordem do período (F5 FR-001, FR-003)
-    → HistoricoMapper → PaginaHistoricoDTO
-  HistoricoGraphQlController.medico  @BatchMapping — uma consulta para todos os médicos da página
+  HistoryGraphQlController.patientHistory
+    → HistoryService.history(jwt, patientId, period, page, size)
+        PatientAccess: PATIENT só com o patientId do token (F5 FR-006, FR-007)
+        AppointmentHistoryRepository: filtro e ordem do período (F5 FR-001, FR-003)
+    → HistoryMapper → HistoryPageDTO
+  HistoryGraphQlController.doctor  @BatchMapping — uma consulta para todos os médicos da página
 ```
 
 ### Fluxo: escrita pelo anúncio
 
 ```text
-hospital.consultas.eventos (Kafka, chave consultaId) → ConsultaAnuncioListener
-  → AtualizacaoHistoricoService.aplicar(anuncio)   @Transactional
+hospital.appointments.events (Kafka, chave appointmentId) → AppointmentAnnouncementListener
+  → HistoryUpdateService.apply(announcement)   @Transactional
       versão ≤ registrada → descarta (F5 FR-012)
-      upsert de PacienteHistorico, MedicoHistorico e ConsultaHistorico (F5 FR-011)
+      upsert de PatientHistory, DoctorHistory e AppointmentHistory (F5 FR-011)
   ← offset confirmado só depois do commit (entrega pelo menos uma vez)
-  exceção após 3 tentativas → hospital.consultas.eventos.DLT
+  exceção após 3 tentativas → hospital.appointments.events.DLT
 
 Reconstrução (F5 FR-017): apagar as tabelas, voltar o offset do grupo ao início e deixar o
 listener reler o tópico compactado, que guarda o último anúncio de cada consulta.
@@ -98,8 +98,8 @@ listener reler o tópico compactado, que guarda o último anúncio de cada consu
 | Arquitetura em camadas | todos os pacotes | Leitura sem invariantes de domínio não precisa de portas |
 | Service Layer | `service` | Regra do paciente e período fora do resolver (Aula 4, p. 5) |
 | DataLoader (`@BatchMapping`) | `controller` | N+1 ao pedir o médico de cada item (F5 FR-014) |
-| Modelo de leitura (CQRS leve) | `entity` + `AtualizacaoHistoricoService` | Histórico sem chamar o agendamento (F5 FR-010) |
-| Consumidor idempotente | `versao` + chave por consulta | Entrega repetida e fora de ordem (ADR-010) |
+| Modelo de leitura (CQRS leve) | `entity` + `HistoryUpdateService` | Histórico sem chamar o agendamento (F5 FR-010) |
+| Consumidor idempotente | `version` + chave por consulta | Entrega repetida e fora de ordem (ADR-010) |
 | Projeção reconstruível | tópico compactado + offset | Banco do histórico refeito relendo o tópico (F5 FR-017) |
 | DTO + mapper | `dto`, `mapper` | Entidade JPA nunca sai pela API |
 
@@ -108,14 +108,14 @@ listener reler o tópico compactado, que guarda o último anúncio de cada consu
 - **Mapper manual em vez de MapStruct** — três mapeamentos simples não pagam a geração de código.
 - **GraphQL em vez de REST** — a referência expõe REST; o enunciado pede GraphQL aqui.
 - **Sem mutations** — a referência tinha CRUD; aqui a escrita só chega por anúncio (F5 FR-016).
-- **`ConsultaAnuncio` duplicado** do agendamento, de propósito — compartilhar um módulo de
+- **`AppointmentAnnouncement` duplicado** do agendamento, de propósito — compartilhar um módulo de
   contratos acoplaria os deploys (Princípio IV).
 
 ## 6. Como o build verifica
 
 `ArchitectureTest` (15 regras, já em `mvn verify`), no molde das cinco regras da referência, mais
 ciclos entre pacotes, nomes por papel, o confinamento de GraphQL, Kafka, JPA e Spring Security
-ao pacote que os usa, e `historico_nao_conhece_usuarios`, que proíbe as classes de usuário e de
+ao pacote que os usa, e `history_does_not_know_users`, que proíbe as classes de usuário e de
 senha do Spring Security (F1 FR-011):
 
 1. `layeredArchitecture()`: Controller e Messaging → Service → Repository.

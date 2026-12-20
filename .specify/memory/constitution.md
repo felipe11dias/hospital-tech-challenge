@@ -1,6 +1,22 @@
 <!--
 SYNC IMPACT REPORT — material de revisão humana
 
+VERSÃO 3.0.0 (2026-12-19) — CÓDIGO EM INGLÊS
+Tipo de bump: MAJOR — redefine a regra de nomes do Princípio VI, que mandava os nomes do domínio
+em português; o código escrito na regra anterior deixa de estar conforme.
+Motivo: o código misturava os dois idiomas dentro de um mesmo nome (`IUsuarioDataSource`,
+`UsuarioJpaRepository`), e o mesmo valia para o banco, a configuração e o contrato (ADR-018).
+Redefinido:
+- VI. Todo nome que o código define fica em inglês (pacotes, classes, métodos, variáveis,
+  testes, tabelas, colunas, propriedades, campos e rotas do contrato, serviços), pelo glossário
+  do ADR-018; texto para pessoas (comentários, Javadoc, logs, mensagens de erro, documentação)
+  fica em português.
+- VII e a tabela da stack citam os nomes novos (`appointmentId`, `patientId`, `scheduling-service`).
+Artefatos ajustados: os três serviços (renomeados para scheduling-service, history-service e
+notification-service), a V1, o Dockerfile, o docker-compose.yml, o CI, a pasta postman/, o
+README, os DAS, docs/arquitetura, docs/db, docs/roadmap.md, docs/adr/ (ADR-018) e os artefatos
+vivos da F1 em specs/001-autenticacao.
+
 VERSÃO 2.1.0 (2026-12-19) — TESTES E COLLECTION A CADA SPRINT
 Tipo de bump: MINOR — ampliação material da definição de pronto, sem mudar princípio.
 Motivo: a validação de ponta a ponta da Sprint 1 achou respostas sem teste que nenhum critério
@@ -22,7 +38,7 @@ funcionalidade: a "Separação em mais de um serviço" do enunciado se reflete e
 responsabilidade, arquitetura interna, estilo de API, banco e canal de mensageria de cada serviço.
 Fixado:
 - III. Autorização na borda de entrega do agendamento e no controller GraphQL do histórico; o
-  pacienteId sempre derivado do token.
+  pacienteId (hoje patientId, ADR-018) sempre derivado do token.
 - IV. Uma responsabilidade por serviço (ADR-001), um banco por serviço (ADR-015) e integração só
   por eventos — Kafka para o histórico, RabbitMQ para as notificações (ADR-006).
 - V. Caixa de saída com entrega por canal (ADR-009), tópico compactado com a consulta como chave,
@@ -83,7 +99,7 @@ ou teste. O JWT é RS256: o agendamento assina com a chave privada e os demais v
 pública; a chave privada MUST vir de variável de ambiente ou volume, nunca do repositório.
 A autorização MUST ser declarada por operação e refletir a matriz de permissões da spec F1 —
 na borda de entrega do agendamento (infraestrutura, nunca no domínio nem nos casos de uso) e no
-controller GraphQL do histórico. O `pacienteId` usado em qualquer consulta de paciente MUST ser
+controller GraphQL do histórico. O `patientId` usado em qualquer consulta de paciente MUST ser
 derivado do claim do token, nunca de argumento enviado pelo cliente. Nenhum segredo (senha,
 chave, token) pode ser versionado; `*.pem` e `.env` ficam no `.gitignore`.
 
@@ -123,7 +139,7 @@ consumidor MUST NOT afetar o produtor.
 Cada serviço tem a arquitetura que o seu papel pede, e ela MUST ser verificada por testes
 ArchUnit que quebram o build quando violada — arquitetura que só existe em documento não existe.
 
-- **agendamento-service — Arquitetura Limpa** (ADR-002). Quatro camadas concêntricas: `domain`
+- **scheduling-service (agendamento) — Arquitetura Limpa** (ADR-002). Quatro camadas concêntricas: `domain`
   (só JDK), `application` (só `domain`), `adapter` (`application` + `domain`) e
   `infrastructure` (o único pacote que pode importar Spring, JPA, Hibernate, Flyway, Spring AMQP,
   Spring Security, Nimbus/JOSE e Bean Validation). A dependência de código-fonte aponta sempre
@@ -131,19 +147,20 @@ ArchUnit que quebram o build quando violada — arquitetura que só existe em do
   entrada mora no caso de uso. Entidade JPA (`*JpaEntity`) é classe separada da entidade de
   domínio, e DTO HTTP (`*Request`/`*Response`) é separado do record do caso de uso. Composição
   num ponto só (`infrastructure/main`).
-- **historico-service — arquitetura em camadas, com GraphQL** (ADR-003). Pacotes por papel técnico:
+- **history-service (histórico) — arquitetura em camadas, com GraphQL** (ADR-003). Pacotes por papel técnico:
   `controller` (os `@Controller` GraphQL, finos: validam, autorizam e delegam), `service`
   (regra de negócio e transação), `repository` (interfaces Spring Data), `entity`, `dto`,
   `mapper`, `messaging` (consumidor), `config`, `security`, `exception`. Controller não acessa
   repository; entidade JPA MUST NOT cruzar a borda da API — a resposta é sempre um DTO `record`
   montado dentro da transação.
-- **notificacao-service — camadas, sem API de negócio** (ADR-004). `messaging` (consumidor) →
+- **notification-service (notificações) — camadas, sem API de negócio** (ADR-004). `messaging` (consumidor) →
   `service` → `repository`, mais `scheduler`, `mail`, `document` e `config`. O consumidor não
   contém regra; o agendador não acessa repositório diretamente.
 
-Em todos: dependências injetadas por construtor (sem `@Autowired` em campo); nomes do domínio
-em português (`Consulta`, `agendar`, `motivo`); nomes de infraestrutura e de artefatos técnicos
-em inglês (`repository`, `config`, `SecurityConfig`, `UseCase`, `Gateway`). Erros MUST ter
+Em todos: dependências injetadas por construtor (sem `@Autowired` em campo); todo nome que
+o código define fica em inglês, inclusive os do domínio (`Appointment`, `schedule`, `reason`), as
+tabelas, as propriedades e os campos do contrato, pelo glossário do ADR-018; comentários, logs,
+mensagens de erro e documentação em português. Erros MUST ter
 mensagem de negócio e nunca rastro de pilha: no REST, `ProblemDetail` (RFC 9457); no GraphQL,
 os códigos padronizados `BAD_REQUEST`, `FORBIDDEN` e `NOT_FOUND`.
 
@@ -155,7 +172,7 @@ provada pelo build, são a evidência mais direta desse critério.
 
 `docker compose up` MUST subir a solução inteira em máquina limpa, sem passo manual além de
 gerar o par de chaves RSA documentado no README. Cada serviço MUST expor `/actuator/health` e
-`/actuator/prometheus`. Logs MUST carregar `consultaId` e `eventId` no MDC, para rastrear um
+`/actuator/prometheus`. Logs MUST carregar `appointmentId` e `eventId` no MDC, para rastrear um
 evento pelos três serviços. Toda decisão de arquitetura MUST ser registrada como ADR numerado
 em `docs/adr/`; decisão sem ADR é decisão não tomada.
 
@@ -168,7 +185,7 @@ em `docs/adr/`; decisão sem ADR é decisão não tomada.
 | Segurança | Spring Security 7 + OAuth2 Resource Server (JWT RS256) + BCrypt |
 | API de escrita (agendamento) | REST com Spring Web MVC, erros em `ProblemDetail`, documentação springdoc-openapi — ADR-005 |
 | API de leitura (histórico) | Spring for GraphQL, schema-first, `@BatchMapping`, GraphiQL em local — ADR-005 |
-| Mensageria — histórico | Spring for Apache Kafka com Kafka em modo KRaft (tópico compactado, chave `consultaId`, DLT) — ADR-006 |
+| Mensageria — histórico | Spring for Apache Kafka com Kafka em modo KRaft (tópico compactado, chave `appointmentId`, DLT) — ADR-006 |
 | Mensageria — notificações | Spring AMQP com RabbitMQ 4 (topic exchange, fila durável, DLQ) — ADR-006 |
 | Banco | PostgreSQL 16 (agendamento, histórico) · MongoDB 8 (notificações) — um banco por serviço, ADR-015 |
 | Migrações de schema | Flyway (PostgreSQL) · Mongock (MongoDB) |
@@ -235,4 +252,4 @@ para esclarecimento, redação ou correção sem efeito semântico.
 conferida contra esta constituição, princípio por princípio. Violação encontrada em revisão
 bloqueia o fechamento do sprint até ser corrigida ou explicitamente emendada aqui.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-19
+**Version**: 3.0.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-19

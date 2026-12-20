@@ -6,7 +6,7 @@
 
 **Status**: Aprovada para planejamento (`/speckit-plan`)
 
-**Serviço**: `historico-service` — o "serviço opcional" do enunciado, construído em arquitetura em
+**Serviço**: `history-service` — o "serviço opcional" do enunciado, construído em arquitetura em
 camadas (ADR-003), exposto só por GraphQL de leitura (ADR-005) e alimentado por anúncios como modelo de
 leitura com banco próprio (ADR-008). Recebe os anúncios por um canal que preserva a ordem por
 consulta e permite reler o passado (Kafka, ADR-006).

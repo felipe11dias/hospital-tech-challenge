@@ -6,9 +6,9 @@
 
 **Status**: Aprovada para planejamento (`/speckit-plan`)
 
-**Serviços**: `agendamento-service` (emissor: cadastro de usuários, troca de credenciais por
-token) e `historico-service` (verificador: aceita o token só com a chave pública). O
-`notificacao-service` não expõe API de negócio e fica fora.
+**Serviços**: `scheduling-service` (emissor: cadastro de usuários, troca de credenciais por
+token) e `history-service` (verificador: aceita o token só com a chave pública). O
+`notification-service` não expõe API de negócio e fica fora.
 
 **Input**: User description: "Autenticação com Spring Security e acesso controlado por perfil
 MÉDICO, ENFERMEIRO e PACIENTE. Usuários com perfil único, senha protegida por hash, carga inicial

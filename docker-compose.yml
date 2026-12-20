@@ -2,13 +2,13 @@
 #
 # Sobe os tres servicos, construidos pelo Dockerfile (um alvo por servico), e a infraestrutura:
 #
-#   - agendamento-service (:8081)  REST, emite o JWT       — recebe so a chave privada
-#   - notificacao-service (:8082)  sem API de negocio      — nenhuma chave
-#   - historico-service   (:8083)  GraphQL, verifica o JWT — recebe so a chave publica
+#   - scheduling-service   (:8081)  REST, emite o JWT       — recebe so a chave privada
+#   - notification-service (:8082)  sem API de negocio      — nenhuma chave
+#   - history-service      (:8083)  GraphQL, verifica o JWT — recebe so a chave publica
 #
-#   - db-agendamento (PostgreSQL)  banco do agendamento-service  — so ele le e escreve
-#   - db-historico   (PostgreSQL)  banco do historico-service    — so ele le e escreve
-#   - db-notificacao (MongoDB)     banco do notificacao-service  — so ele le e escreve
+#   - db-scheduling   (PostgreSQL)  banco do scheduling-service   — so ele le e escreve
+#   - db-history      (PostgreSQL)  banco do history-service      — so ele le e escreve
+#   - db-notification (MongoDB)     banco do notification-service — so ele le e escreve
 #   - Kafka (KRaft) e a sua interface web: canal do historico (ADR-006)
 #   - RabbitMQ com painel: canal das notificacoes (ADR-006)
 #   - Mailpit, SMTP de teste com caixa de entrada web
@@ -26,7 +26,7 @@ services:
 
   # ------------------------------------------------------------------ infraestrutura
 
-  # Canal do historico (ADR-006): topico compactado, chave consultaId, um broker
+  # Canal do historico (ADR-006): topico compactado, chave appointmentId, um broker
   # em modo KRaft (sem ZooKeeper). O topico e o DLT sao criados pelos servicos.
   kafka:
     image: apache/kafka:4.4.0
@@ -36,10 +36,10 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: INTERNO://:29092,EXTERNO://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNO://kafka:29092,EXTERNO://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNO:PLAINTEXT,EXTERNO:PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNO
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -93,19 +93,19 @@ services:
       - "8025:8025"      # caixa de entrada web: onde a confirmacao e o lembrete aparecem
     networks: [hospital]
 
-  db-agendamento:
+  db-scheduling:
     image: postgres:16
-    container_name: hospital-db-agendamento
+    container_name: hospital-db-scheduling
     environment:
-      POSTGRES_DB: agendamento
+      POSTGRES_DB: scheduling
       POSTGRES_USER: ${DB_USER:-app}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
     ports:
       - "5433:5432"
     volumes:
-      - db-agendamento-data:/var/lib/postgresql/data
+      - db-scheduling-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d agendamento"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d scheduling"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -113,17 +113,17 @@ services:
 
   # Unico banco nao relacional do projeto (ADR-015): o servico de notificacoes
   # nunca faz juncao, e a idempotencia dele cabe na chave do documento.
-  db-notificacao:
+  db-notification:
     image: mongo:8
-    container_name: hospital-db-notificacao
+    container_name: hospital-db-notification
     environment:
-      MONGO_INITDB_DATABASE: notificacao
+      MONGO_INITDB_DATABASE: notification
       MONGO_INITDB_ROOT_USERNAME: ${DB_USER:-app}
       MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD:-app}
     ports:
       - "27017:27017"
     volumes:
-      - db-notificacao-data:/data/db
+      - db-notification-data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -131,19 +131,19 @@ services:
       retries: 12
     networks: [hospital]
 
-  db-historico:
+  db-history:
     image: postgres:16
-    container_name: hospital-db-historico
+    container_name: hospital-db-history
     environment:
-      POSTGRES_DB: historico
+      POSTGRES_DB: history
       POSTGRES_USER: ${DB_USER:-app}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
     ports:
       - "5435:5432"
     volumes:
-      - db-historico-data:/var/lib/postgresql/data
+      - db-history-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d historico"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d history"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -152,17 +152,17 @@ services:
   # ------------------------------------------------------------------ servicos
 
   # Escritor das consultas e emissor do JWT (ADR-001, ADR-007).
-  agendamento:
+  scheduling:
     build:
       context: .
-      target: agendamento
-    image: hospital/agendamento-service
-    container_name: hospital-agendamento
+      target: scheduling
+    image: hospital/scheduling-service
+    container_name: hospital-scheduling
     ports:
       - "8081:8081"
     environment:
       SPRING_PROFILES_ACTIVE: local
-      DB_URL: jdbc:postgresql://db-agendamento:5432/agendamento
+      DB_URL: jdbc:postgresql://db-scheduling:5432/scheduling
       DB_USER: ${DB_USER:-app}
       DB_PASSWORD: ${DB_PASSWORD:-app}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -178,7 +178,7 @@ services:
         bind:
           create_host_path: false
     depends_on:
-      db-agendamento:
+      db-scheduling:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -187,24 +187,24 @@ services:
     networks: [hospital]
 
   # Sem API de negocio: consome o RabbitMQ, grava no MongoDB e envia pelo Mailpit (ADR-004).
-  notificacao:
+  notification:
     build:
       context: .
-      target: notificacao
-    image: hospital/notificacao-service
-    container_name: hospital-notificacao
+      target: notification
+    image: hospital/notification-service
+    container_name: hospital-notification
     ports:
       - "8082:8082"
     environment:
       SPRING_PROFILES_ACTIVE: local
-      MONGODB_URI: mongodb://${DB_USER:-app}:${DB_PASSWORD:-app}@db-notificacao:27017/notificacao?authSource=admin
+      MONGODB_URI: mongodb://${DB_USER:-app}:${DB_PASSWORD:-app}@db-notification:27017/notification?authSource=admin
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
     depends_on:
-      db-notificacao:
+      db-notification:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
@@ -213,17 +213,17 @@ services:
     networks: [hospital]
 
   # Leitura via GraphQL; verifica o JWT so com a chave publica (ADR-003, F1 FR-011).
-  historico:
+  history:
     build:
       context: .
-      target: historico
-    image: hospital/historico-service
-    container_name: hospital-historico
+      target: history
+    image: hospital/history-service
+    container_name: hospital-history
     ports:
       - "8083:8083"
     environment:
       SPRING_PROFILES_ACTIVE: local
-      DB_URL: jdbc:postgresql://db-historico:5432/historico
+      DB_URL: jdbc:postgresql://db-history:5432/history
       DB_USER: ${DB_USER:-app}
       DB_PASSWORD: ${DB_PASSWORD:-app}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -236,7 +236,7 @@ services:
         bind:
           create_host_path: false
     depends_on:
-      db-historico:
+      db-history:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -248,6 +248,6 @@ networks:
 
 volumes:
   kafka-data:
-  db-agendamento-data:
-  db-notificacao-data:
-  db-historico-data:
+  db-scheduling-data:
+  db-notification-data:
+  db-history-data:

@@ -6,7 +6,7 @@
 
 **Status**: Aprovada para planejamento (`/speckit-plan`)
 
-**Serviço**: `notificacao-service` — sem API de negócio, só consome anúncios (ADR-001).
+**Serviço**: `notification-service` — sem API de negócio, só consome anúncios (ADR-001).
 Organizado em camadas (ADR-004), com banco próprio de documentos (ADR-015).
 
 **Input**: User description: "Ao criar ou editar uma consulta, o paciente recebe uma confirmação

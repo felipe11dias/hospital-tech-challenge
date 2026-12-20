@@ -51,10 +51,10 @@ curl -s -X POST -u paciente.maria:<senha> localhost:8081/api/v1/auth/token
 
 | Verificação | Esperado | Critério |
 | --- | --- | --- |
-| Status e corpo | `200`, `token`, `tipo: Bearer`, `expiraEm` uma hora à frente | CA1, CA2 |
+| Status e corpo | `200`, `token`, `type: Bearer`, `expiresAt` uma hora à frente | CA1, CA2 |
 | Payload do token (decodificar a parte do meio em base64url) | `roles` com o perfil; `uid`; `exp - iat = 3600` | CA1, CA2 |
-| Token da `paciente.maria` | `pacienteId = a1000000-0000-4000-8000-000000000001` | CA5 |
-| Token do `dr.house` | sem `pacienteId` | CA6 |
+| Token da `paciente.maria` | `patientId = a1000000-0000-4000-8000-000000000001` | CA5 |
+| Token do `dr.house` | sem `patientId` | CA6 |
 
 ## 4. Credenciais erradas
 
@@ -63,7 +63,7 @@ curl -si -X POST -u dr.house:errada localhost:8081/api/v1/auth/token
 curl -si -X POST -u ninguem:errada localhost:8081/api/v1/auth/token
 ```
 
-Esperado: as duas respostas iguais — `401`, `WWW-Authenticate: Basic realm="agendamento"` e o
+Esperado: as duas respostas iguais — `401`, `WWW-Authenticate: Basic realm="scheduling"` e o
 mesmo `ProblemDetail` (CA3, CA4).
 
 ## 5. O token nos dois serviços
@@ -74,7 +74,7 @@ Com `TOKEN` de um usuário qualquer:
 curl -si -X POST localhost:8083/graphql                                    # 401 (CA7)
 curl -si -X POST -H "Authorization: Bearer $TOKEN" localhost:8083/graphql  # nem 401 nem 403 (CA10)
 curl -si -X POST -H "Authorization: Bearer ${TOKEN}x" localhost:8083/graphql  # 401 (CA9)
-curl -si localhost:8081/api/v1/consultas/qualquer                          # 401 (CA7)
+curl -si localhost:8081/api/v1/appointments/qualquer                          # 401 (CA7)
 ```
 
 Até a F5, `/graphql` não tem handler: com token válido a resposta é `404`, o que prova que a

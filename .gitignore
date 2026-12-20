@@ -68,5 +68,5 @@ logs/
 __pycache__/
 *.pyc
 
-# Relatorio do Newman: tem tokens do ambiente local (postman/ferramentas/executar.sh)
-postman/resultados/
+# Relatorio do Newman: tem tokens do ambiente local (postman/tools/run.sh)
+postman/results/

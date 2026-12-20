@@ -29,7 +29,7 @@ ainda não foi criado → 🟢 existe · 🔵 planejado: tópico.
 | Forma | Três serviços Spring Boot 4.2 / Java 21, um por responsabilidade do enunciado, cada um com o seu banco; nenhuma chamada síncrona entre eles ([ADR-001](../adr/ADR-001-separacao-em-tres-servicos.md)). |
 | Estilos | Agendamento: Arquitetura Limpa + REST (escrita). Histórico: camadas + GraphQL (leitura). Notificações: camadas, sem API ([ADR-002](../adr/ADR-002-arquitetura-limpa-no-agendamento.md) a [ADR-005](../adr/ADR-005-rest-no-agendamento-graphql-no-historico.md)). |
 | Integração | Fato e anúncio na mesma transação (caixa de saída), uma entrega por canal: Kafka para o histórico (ordem por consulta, tópico compactado), RabbitMQ para as notificações (ack, retry, DLQ) ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md), [ADR-009](../adr/ADR-009-caixa-de-saida-e-publicacao-apos-o-commit.md)). |
-| Consistência | Eventual entre serviços; consumidores idempotentes por `eventId` e `versao`; o histórico se reconstrói relendo o tópico. |
+| Consistência | Eventual entre serviços; consumidores idempotentes por `eventId` e `version`; o histórico se reconstrói relendo o tópico. |
 | Segurança | JWT RS256 emitido pelo agendamento e verificado com a chave pública pelo histórico; perfil autorizado na borda ([ADR-007](../adr/ADR-007-jwt-rs256-emitido-pelo-agendamento.md)). |
 | Prova em build | 57 regras ArchUnit (agendamento 30, histórico 15, notificações 12) e um teste `F<n>_CA<m>` por critério de aceite. |
 | Em aberto | SLA, RTO, RPO e volume: a definir com stakeholders. Riscos na [seção 8](#8-riscos-e-pontos-de-atenção). |
@@ -71,9 +71,9 @@ só se falam por eventos ([ADR-001](../adr/ADR-001-separacao-em-tres-servicos.md
 
 | Serviço | Responsabilidade | Arquitetura | API | Banco | Recebe eventos por | DAS |
 |---|---|---|---|---|---|---|
-| `agendamento-service` | Autentica, emite o token, agenda, altera, cancela e registra o atendimento. É o único que escreve consultas. | Arquitetura Limpa | REST | PostgreSQL | — (só publica) | [DAS-agendamento](DAS-agendamento.md) |
-| `historico-service` | Guarda a cópia de leitura do histórico e a expõe. | Camadas | GraphQL (só leitura) | PostgreSQL | Kafka | [DAS-historico](DAS-historico.md) |
-| `notificacao-service` | Grava e envia confirmações, alterações, cancelamentos e lembretes por e-mail. | Camadas | nenhuma de negócio | MongoDB | RabbitMQ | [DAS-notificacoes](DAS-notificacoes.md) |
+| `scheduling-service` | Autentica, emite o token, agenda, altera, cancela e registra o atendimento. É o único que escreve consultas. | Arquitetura Limpa | REST | PostgreSQL | — (só publica) | [DAS-agendamento](DAS-agendamento.md) |
+| `history-service` | Guarda a cópia de leitura do histórico e a expõe. | Camadas | GraphQL (só leitura) | PostgreSQL | Kafka | [DAS-historico](DAS-historico.md) |
+| `notification-service` | Grava e envia confirmações, alterações, cancelamentos e lembretes por e-mail. | Camadas | nenhuma de negócio | MongoDB | RabbitMQ | [DAS-notificacoes](DAS-notificacoes.md) |
 
 ### Usuários e partes interessadas
 
@@ -142,14 +142,14 @@ flowchart LR
   equipe([Médico e Enfermeiro])
   pac([Paciente])
   subgraph SH[Sistema Hospitalar]
-    ag["agendamento-service :8081<br/>Arquitetura Limpa · REST"]
-    dbA[("db-agendamento<br/>PostgreSQL :5433")]
-    kf{{"Kafka · hospital.consultas.eventos<br/>compactado, chave consultaId"}}
-    mq{{"RabbitMQ · hospital.consultas<br/>topic → notificacao.consultas"}}
-    hi["historico-service :8083<br/>camadas · GraphQL"]
-    dbH[("db-historico<br/>PostgreSQL :5435")]
-    no["notificacao-service :8082<br/>camadas · sem API"]
-    dbN[("db-notificacao<br/>MongoDB :27017")]
+    ag["scheduling-service :8081<br/>Arquitetura Limpa · REST"]
+    dbA[("db-scheduling<br/>PostgreSQL :5433")]
+    kf{{"Kafka · hospital.appointments.events<br/>compactado, chave appointmentId"}}
+    mq{{"RabbitMQ · hospital.appointments<br/>topic → notification.appointments"}}
+    hi["history-service :8083<br/>camadas · GraphQL"]
+    dbH[("db-history<br/>PostgreSQL :5435")]
+    no["notification-service :8082<br/>camadas · sem API"]
+    dbN[("db-notification<br/>MongoDB :27017")]
   end
   smtp["SMTP · Mailpit :8025"]
   equipe -- "1 · token e comandos (REST)" --> ag
@@ -158,7 +158,7 @@ flowchart LR
   ag -- "2 · consulta + anúncio, uma transação" --> dbA
   ag -- "3a · canal KAFKA" --> kf
   ag -- "3b · canal RABBITMQ" --> mq
-  kf -- "4a · grupo historico-service" --> hi
+  kf -- "4a · grupo history-service" --> hi
   hi -- "5a · upsert por consulta" --> dbH
   mq -- "4b · ack manual" --> no
   no -- "5b · notificações" --> dbN
@@ -175,15 +175,15 @@ canais entre os serviços.
 
 | Componente | Papel | Situação |
 |---|---|---|
-| `agendamento-service` | Fonte da verdade das consultas. Emite o JWT, aplica as regras de agenda e grava cada anúncio na mesma transação do fato ([DAS](DAS-agendamento.md)). | 🟢 existe: identidade e emissão do JWT · 🔵 planejado: consultas e anúncios |
-| `historico-service` | Modelo de leitura alimentado pelo Kafka, consultado por GraphQL. Reconstruível a partir do tópico ([DAS](DAS-historico.md)). | 🟢 existe: verificação do JWT · 🔵 planejado: consumo e GraphQL |
-| `notificacao-service` | Consumidor do RabbitMQ que transforma cada anúncio em avisos e envia os e-mails, com retry e circuit breaker ([DAS](DAS-notificacoes.md)). | 🟢 existe: serviço de pé com o MongoDB · 🔵 planejado: consumo e envio |
+| `scheduling-service` | Fonte da verdade das consultas. Emite o JWT, aplica as regras de agenda e grava cada anúncio na mesma transação do fato ([DAS](DAS-agendamento.md)). | 🟢 existe: identidade e emissão do JWT · 🔵 planejado: consultas e anúncios |
+| `history-service` | Modelo de leitura alimentado pelo Kafka, consultado por GraphQL. Reconstruível a partir do tópico ([DAS](DAS-historico.md)). | 🟢 existe: verificação do JWT · 🔵 planejado: consumo e GraphQL |
+| `notification-service` | Consumidor do RabbitMQ que transforma cada anúncio em avisos e envia os e-mails, com retry e circuit breaker ([DAS](DAS-notificacoes.md)). | 🟢 existe: serviço de pé com o MongoDB · 🔵 planejado: consumo e envio |
 | Kafka (KRaft, um nó) | Canal do histórico: ordem por consulta, retenção por compactação, releitura a partir do offset. | 🟢 existe · 🔵 planejado: tópico e DLT |
 | Kafka UI | Interface web para ver o tópico, o DLT e o atraso do grupo de consumo (porta 8090). | 🟢 existe |
 | RabbitMQ 4 | Canal das notificações: fila durável, confirmação por mensagem, DLQ. Painel na porta 15672. | 🟢 existe · 🔵 planejado: exchange, fila e DLQ |
-| `db-agendamento` (PostgreSQL 16) | Usuários, cadastros, consultas, atendimento e caixa de saída. | 🟢 existe · 🔵 planejado: schema (Flyway) |
-| `db-historico` (PostgreSQL 16) | Três tabelas desnormalizadas do histórico. | 🟢 existe · 🔵 planejado: schema (Flyway) |
-| `db-notificacao` (MongoDB 8) | Notificações e eventos já processados. | 🟢 existe · 🔵 planejado: coleções (Mongock) |
+| `db-scheduling` (PostgreSQL 16) | Usuários, cadastros, consultas, atendimento e caixa de saída. | 🟢 existe · 🔵 planejado: schema (Flyway) |
+| `db-history` (PostgreSQL 16) | Três tabelas desnormalizadas do histórico. | 🟢 existe · 🔵 planejado: schema (Flyway) |
+| `db-notification` (MongoDB 8) | Notificações e eventos já processados. | 🟢 existe · 🔵 planejado: coleções (Mongock) |
 | Mailpit | Servidor SMTP falso com caixa de entrada web (porta 8025). | 🟢 existe |
 
 ### 2.4 Sequência: agendar uma consulta
@@ -195,7 +195,7 @@ O fluxo que atravessa os três serviços. Todos os passos estão planejados.
 sequenceDiagram
     participant E as Enfermeiro
     participant AG as agendamento
-    participant DA as db-agendamento
+    participant DA as db-scheduling
     participant KF as Kafka
     participant MQ as RabbitMQ
     participant HI as histórico
@@ -206,18 +206,18 @@ sequenceDiagram
         Note over E,SM: PLANEJADO
         E->>AG: 1. POST /api/v1/auth/token (Basic)
         AG-->>E: 2. JWT RS256 (1 h)
-        E->>AG: 3. POST /api/v1/consultas (Bearer)
-        AG->>DA: 4. consulta + evento_publicado +<br/>2 linhas em evento_entrega (uma transação)
+        E->>AG: 3. POST /api/v1/appointments (Bearer)
+        AG->>DA: 4. consulta + published_event +<br/>2 linhas em event_delivery (uma transação)
         AG-->>E: 5. 201, Location, ETag "1"
         par canal KAFKA
-            AG->>KF: 6a. anúncio, chave consultaId
-            AG->>DA: 7a. entrega KAFKA = PUBLICADO
-            KF->>HI: 8a. entrega ao grupo historico-service
+            AG->>KF: 6a. anúncio, chave appointmentId
+            AG->>DA: 7a. entrega KAFKA = PUBLISHED
+            KF->>HI: 8a. entrega ao grupo history-service
             HI->>HI: 9a. upsert se versão maior;<br/>confirma o offset após o commit
         and canal RABBITMQ
-            AG->>MQ: 6b. anúncio, consulta.agendada
-            AG->>DA: 7b. entrega RABBITMQ = PUBLICADO
-            MQ->>NO: 8b. entrega de notificacao.consultas
+            AG->>MQ: 6b. anúncio, appointment.scheduled
+            AG->>DA: 7b. entrega RABBITMQ = PUBLISHED
+            MQ->>NO: 8b. entrega de notification.appointments
             NO->>NO: 9b. grava confirmação e lembrete;<br/>ack
             NO->>SM: 10b. e-mail de confirmação
         end
@@ -227,7 +227,7 @@ sequenceDiagram
 _Figura 3 — Agendar: a resposta ao cliente sai no passo 5, antes de qualquer publicação._
 
 - **A resposta não espera os brokers.** Os passos 6 em diante acontecem depois do commit; se um
-  broker estiver fora, a entrega daquele canal fica `PENDENTE` e a varredura do canal a publica
+  broker estiver fora, a entrega daquele canal fica `PENDING` e a varredura do canal a publica
   depois ([seção 3.4](#34-caixa-de-saída-por-canal)).
 - **Os dois ramos não se esperam.** Kafka fora atrasa o histórico, não o e-mail; RabbitMQ fora
   atrasa o e-mail, não o histórico.
@@ -239,7 +239,7 @@ _Figura 3 — Agendar: a resposta ao cliente sai no passo 5, antes de qualquer p
 | Aspecto | Como é | Onde está decidido |
 |---|---|---|
 | Quem emite | Só o agendamento, em `POST /api/v1/auth/token`, com HTTP Basic e BCrypt. | [ADR-007](../adr/ADR-007-jwt-rs256-emitido-pelo-agendamento.md), [F1](../../specs/001-autenticacao/spec.md) |
-| Formato | JWT RS256, validade de 1 hora. Claims: `sub`, `uid`, `roles` (sem prefixo), `pacienteId` (só PACIENTE), `iss`, `exp`. | ADR-007 |
+| Formato | JWT RS256, validade de 1 hora. Claims: `sub`, `uid`, `roles` (sem prefixo), `patientId` (só PATIENT), `iss`, `exp`. | ADR-007 |
 | Quem verifica | O agendamento e o histórico, como OAuth2 Resource Server. O histórico só tem a **chave pública**: não lê o cadastro de usuários nem chama o agendamento. | ADR-007, [F1 FR-011](../../specs/001-autenticacao/spec.md) |
 | Notificações | Sem API de negócio, sem token. Só expõe o Actuator. | [ADR-004](../adr/ADR-004-camadas-no-notificacoes.md) |
 | Chaves | Par RSA gerado com OpenSSL fora do repositório; a CI reprova arquivo de chave versionado. | [Constituição, Princípio III](../../.specify/memory/constitution.md) |
@@ -248,14 +248,14 @@ _Figura 3 — Agendar: a resposta ao cliente sai no passo 5, antes de qualquer p
 
 | Falha | O que acontece | Quem segura |
 |---|---|---|
-| Kafka fora do ar | O agendamento segue aceitando consultas; a entrega KAFKA fica `PENDENTE`. O histórico atrasa; o e-mail não. | Caixa de saída, varredura do canal KAFKA |
+| Kafka fora do ar | O agendamento segue aceitando consultas; a entrega KAFKA fica `PENDING`. O histórico atrasa; o e-mail não. | Caixa de saída, varredura do canal KAFKA |
 | RabbitMQ fora do ar | Idem, invertido: o e-mail atrasa; o histórico não. | Caixa de saída, varredura do canal RABBITMQ |
-| `historico-service` parado | As mensagens esperam no tópico; ao voltar, o grupo retoma do último offset confirmado. | Offset do grupo de consumo |
-| `notificacao-service` parado | As mensagens esperam na fila durável ([F4 SC-003](../../specs/004-notificacao/spec.md)). | Fila durável |
-| SMTP fora do ar | A notificação volta a `PENDENTE` com o motivo; retry e circuit breaker evitam martelar o servidor. | Resilience4j, estado da notificação |
+| `history-service` parado | As mensagens esperam no tópico; ao voltar, o grupo retoma do último offset confirmado. | Offset do grupo de consumo |
+| `notification-service` parado | As mensagens esperam na fila durável ([F4 SC-003](../../specs/004-notificacao/spec.md)). | Fila durável |
+| SMTP fora do ar | A notificação volta a `PENDING` com o motivo; retry e circuit breaker evitam martelar o servidor. | Resilience4j, estado da notificação |
 | Mensagem venenosa | Três tentativas e desvio: DLT no Kafka, DLQ no RabbitMQ. As mensagens seguintes não ficam bloqueadas. | DLT e DLQ |
-| Entrega repetida | Ignorada: o histórico compara a `versao`; as notificações guardam o `eventId`. | [ADR-010](../adr/ADR-010-consumidores-idempotentes.md) |
-| Anúncios fora de ordem | No Kafka não acontece para a mesma consulta (mesma chave, mesma partição); se acontecer por reprocessamento, a `versao` descarta o antigo. | Chave `consultaId`, `versao` |
+| Entrega repetida | Ignorada: o histórico compara a `version`; as notificações guardam o `eventId`. | [ADR-010](../adr/ADR-010-consumidores-idempotentes.md) |
+| Anúncios fora de ordem | No Kafka não acontece para a mesma consulta (mesma chave, mesma partição); se acontecer por reprocessamento, a `version` descarta o antigo. | Chave `appointmentId`, `version` |
 | Banco do histórico perdido | Reconstruído relendo o tópico compactado desde o início ([F5 FR-017](../../specs/005-historico-graphql/spec.md)). | Compactação do tópico |
 
 O sistema não usa transação distribuída: cada serviço confirma a sua transação local, e a
@@ -276,11 +276,11 @@ precisam de confirmação por mensagem, retry e DLQ.
 | Item | Valor |
 |---|---|
 | Broker | `kafka:29092` dentro do compose, `localhost:9092` da máquina; modo KRaft, um nó; criação automática de tópico desligada |
-| Tópico | `hospital.consultas.eventos` — 3 partições, fator de replicação 1 em local, `cleanup.policy=compact` |
-| Chave | `consultaId`: todos os anúncios de uma consulta caem na mesma partição, em ordem |
-| Produtor | `agendamento-service`, `acks=all`, `enable.idempotence=true` |
-| Consumidor | grupo `historico-service`; offset confirmado só depois do commit no banco |
-| Falhas | 3 tentativas; depois, `hospital.consultas.eventos.DLT` |
+| Tópico | `hospital.appointments.events` — 3 partições, fator de replicação 1 em local, `cleanup.policy=compact` |
+| Chave | `appointmentId`: todos os anúncios de uma consulta caem na mesma partição, em ordem |
+| Produtor | `scheduling-service`, `acks=all`, `enable.idempotence=true` |
+| Consumidor | grupo `history-service`; offset confirmado só depois do commit no banco |
+| Falhas | 3 tentativas; depois, `hospital.appointments.events.DLT` |
 | Quem cria | Os serviços declaram o tópico e o DLT como `NewTopic` |
 | Onde ver | Kafka UI, http://localhost:8090 |
 | Situação | 🟢 existe: broker e interface · 🔵 planejado: tópico, DLT, produtor e consumidor |
@@ -289,11 +289,11 @@ precisam de confirmação por mensagem, retry e DLQ.
 
 | Item | Valor |
 |---|---|
-| Exchange | `hospital.consultas` (topic, durável) |
-| Routing keys | `consulta.agendada`, `consulta.reagendada`, `consulta.cancelada`, `consulta.realizada` |
-| Fila | `notificacao.consultas`, binding `consulta.*`, durável |
-| Mensagens com falha | exchange `hospital.consultas.dlx` (direct), fila `notificacao.consultas.dlq` |
-| Consumidor | `notificacao-service`, ack manual, 3 tentativas com espera crescente, rejeição sem reenfileirar |
+| Exchange | `hospital.appointments` (topic, durável) |
+| Routing keys | `appointment.scheduled`, `appointment.rescheduled`, `appointment.cancelled`, `appointment.completed` |
+| Fila | `notification.appointments`, binding `appointment.*`, durável |
+| Mensagens com falha | exchange `hospital.appointments.dlx` (direct), fila `notification.appointments.dlq` |
+| Consumidor | `notification-service`, ack manual, 3 tentativas com espera crescente, rejeição sem reenfileirar |
 | Quem cria | Os serviços declaram a topologia como `@Bean` |
 | Onde ver | Painel em http://localhost:15672 |
 | Situação | 🟢 existe: broker · 🔵 planejado: exchange, fila, DLX, DLQ, produtor e consumidor |
@@ -307,15 +307,15 @@ Um único formato, em JSON, nos dois canais. O exemplo completo está no
 |---|---|
 | O anúncio carrega tudo o que os consumidores exibem: paciente, médico, data, status, motivo, observações, motivo do cancelamento e quem registrou. | Nenhum consumidor pode chamar o agendamento (*event-carried state transfer*). |
 | `eventId` (UUID) em todo anúncio. | Deduplicação nas notificações. |
-| `versao` da consulta em todo anúncio. | O histórico descarta anúncio antigo ou repetido. |
+| `version` da consulta em todo anúncio. | O histórico descarta anúncio antigo ou repetido. |
 | O contrato é duplicado dentro de cada serviço, sem JAR compartilhado. | Um módulo comum acoplaria os deploys ([Constituição, Princípio IV](../../.specify/memory/constitution.md)). |
 
 | Tipo | Quando | Histórico | Notificações |
 |---|---|---|---|
-| `CONSULTA_AGENDADA` | Consulta criada | Cria a linha | Confirmação e lembrete de 24 h |
-| `CONSULTA_REAGENDADA` | Data ou médico alterados | Atualiza a linha | Aviso de alteração e novo lembrete |
-| `CONSULTA_CANCELADA` | Cancelamento | Status e motivo do cancelamento | Aviso de cancelamento; cancela o lembrete |
-| `CONSULTA_REALIZADA` | Atendimento registrado | Status e observações clínicas | Nenhum e-mail ([F4 FR-014](../../specs/004-notificacao/spec.md)) |
+| `APPOINTMENT_SCHEDULED` | Consulta criada | Cria a linha | Confirmação e lembrete de 24 h |
+| `APPOINTMENT_RESCHEDULED` | Data ou médico alterados | Atualiza a linha | Aviso de alteração e novo lembrete |
+| `APPOINTMENT_CANCELLED` | Cancelamento | Status e motivo do cancelamento | Aviso de cancelamento; cancela o lembrete |
+| `APPOINTMENT_COMPLETED` | Atendimento registrado | Status e observações clínicas | Nenhum e-mail ([F4 FR-014](../../specs/004-notificacao/spec.md)) |
 
 ### 3.4 Caixa de saída por canal
 
@@ -326,12 +326,12 @@ saída resolve isso no agendamento ([ADR-009](../adr/ADR-009-caixa-de-saida-e-pu
 ```text
 transação do caso de uso
   ├── consulta                       o fato
-  ├── evento_publicado               o anúncio, uma vez
-  └── evento_entrega × 2             (evento, KAFKA) e (evento, RABBITMQ), ambos PENDENTE
+  ├── published_event               o anúncio, uma vez
+  └── event_delivery × 2             (evento, KAFKA) e (evento, RABBITMQ), ambos PENDING
 após o commit
-  └── publica cada entrega no seu broker → PUBLICADO, com entregue_em
+  └── publica cada entrega no seu broker → PUBLISHED, com delivered_at
 varredura de cada canal (agendada)
-  └── reenvia o que ficou PENDENTE; no Kafka, em ordem de ocorrido_em
+  └── reenvia o que ficou PENDING; no Kafka, em ordem de occurred_at
 ```
 
 - **Uma linha por canal** faz com que um broker fora do ar não segure o outro e que cada canal
@@ -346,7 +346,7 @@ varredura de cada canal (agendada)
 - **Segurança**
   - Senha só em BCrypt; chave privada fora do repositório, conferida na CI (RNF1).
   - Autorização por perfil em cada operação; o paciente só lê o próprio histórico, conferido pelo
-    `pacienteId` do token ([F5 FR-006](../../specs/005-historico-graphql/spec.md)).
+    `patientId` do token ([F5 FR-006](../../specs/005-historico-graphql/spec.md)).
   - Nenhum alerta alto no OWASP ZAP baseline ([F6 SC-005](../../specs/006-operabilidade/spec.md)).
   - Os brokers e os bancos usam credenciais de desenvolvimento e trafegam sem TLS: aceitável só no
     ambiente local ([seção 8](#8-riscos-e-pontos-de-atenção)).
@@ -370,7 +370,7 @@ varredura de cada canal (agendada)
 - **Observabilidade**
   - Actuator com `health`, `info` e `prometheus` nos três serviços; a saúde inclui o banco e o broker
     de cada um (RNF4, [F6](../../specs/006-operabilidade/spec.md)).
-  - Logs com `consultaId` e `eventId` nas três pontas, para seguir um fluxo de ponta a ponta.
+  - Logs com `appointmentId` e `eventId` nas três pontas, para seguir um fluxo de ponta a ponta.
 - **Disponibilidade**
   - SLA, RTO e RPO: _A definir com stakeholders._ Em local, Kafka e RabbitMQ rodam com um nó e sem
     replicação.
@@ -385,9 +385,9 @@ imagens de cada versão, está em [`docs/db/`](../db/README.md).
 
 | Banco | Serviço | Tecnologia | Conteúdo | Migrações | Situação |
 |---|---|---|---|---|---|
-| `db-agendamento` | agendamento | PostgreSQL 16, porta 5433 | `perfil`, `usuario`, `usuario_perfil`, `paciente`, `medico`, `enfermeiro`, `consulta`, `atendimento`, `evento_publicado`, `evento_entrega` | Flyway `V1` a `V3` | 🟢 existe: contêiner e `V1` (identidade e cadastros) · 🔵 planejado: `V2` e `V3` |
-| `db-historico` | histórico | PostgreSQL 16, porta 5435 | `paciente_historico`, `medico_historico`, `consulta_historico` | Flyway `V1` | 🟢 existe: contêiner · 🔵 planejado: schema |
-| `db-notificacao` | notificações | MongoDB 8, porta 27017 | coleções `notificacao` e `evento_processado` | Mongock | 🟢 existe: contêiner · 🔵 planejado: coleções |
+| `db-scheduling` | agendamento | PostgreSQL 16, porta 5433 | `role`, `user_account`, `user_role`, `patient`, `doctor`, `nurse`, `appointment`, `encounter`, `published_event`, `event_delivery` | Flyway `V1` a `V3` | 🟢 existe: contêiner e `V1` (identidade e cadastros) · 🔵 planejado: `V2` e `V3` |
+| `db-history` | histórico | PostgreSQL 16, porta 5435 | `patient_history`, `doctor_history`, `appointment_history` | Flyway `V1` | 🟢 existe: contêiner · 🔵 planejado: schema |
+| `db-notification` | notificações | MongoDB 8, porta 27017 | coleções `notification` e `processed_event` | Mongock | 🟢 existe: contêiner · 🔵 planejado: coleções |
 
 ![Modelo final: três bancos](../db/images/v4-modelo-final.svg)
 
@@ -397,7 +397,7 @@ _Figura 4 — Os três bancos e o que cada um guarda. Fonte: [`v4-modelo-final.d
   notificações guardam cópias, atualizadas pelos anúncios.
 - **Fonte da verdade.** O agendamento. O histórico pode ser reconstruído pelo tópico; as notificações
   já enviadas não são reconstruídas (e-mail não se desenvia).
-- **Retenção.** `evento_processado` expira em 30 dias por TTL; o tópico guarda o último anúncio de
+- **Retenção.** `processed_event` expira em 30 dias por TTL; o tópico guarda o último anúncio de
   cada consulta enquanto ela existir. Política de retenção de dados pessoais e de backup:
   _A definir com stakeholders._
 
@@ -407,8 +407,8 @@ _Figura 4 — Os três bancos e o que cada um guarda. Fonte: [`v4-modelo-final.d
 
 | Item | Como é hoje | Situação |
 |---|---|---|
-| Ambiente local | [`docker-compose.yml`](../../docker-compose.yml): os três serviços, construídos pelos alvos do [`Dockerfile`](../../Dockerfile) no perfil `local`, e `kafka`, `kafka-ui`, `rabbitmq`, `mailpit`, `db-agendamento`, `db-historico`, `db-notificacao`. A chave privada é montada só no agendamento e a pública só no histórico. | 🟢 existe |
-| Build | Maven multi-módulo: o pai fixa versões e agrega `agendamento-service`, `historico-service` e `notificacao-service`. Java 21, Spring Boot 4.2.0 ([ADR-012](../adr/ADR-012-spring-boot-4-2.md)). | 🟢 existe |
+| Ambiente local | [`docker-compose.yml`](../../docker-compose.yml): os três serviços, construídos pelos alvos do [`Dockerfile`](../../Dockerfile) no perfil `local`, e `kafka`, `kafka-ui`, `rabbitmq`, `mailpit`, `db-scheduling`, `db-history`, `db-notification`. A chave privada é montada só no agendamento e a pública só no histórico. | 🟢 existe |
+| Build | Maven multi-módulo: o pai fixa versões e agrega `scheduling-service`, `history-service` e `notification-service`. Java 21, Spring Boot 4.2.0 ([ADR-012](../adr/ADR-012-spring-boot-4-2.md)). | 🟢 existe |
 | CI | GitHub Actions a cada push: `./mvnw verify` e verificação de que nenhuma chave foi versionada. | 🟢 existe |
 | Segurança na CI | OWASP ZAP baseline contra o ambiente local ([F6](../../specs/006-operabilidade/spec.md)). | 🔵 planejado |
 | Observabilidade | Actuator e Micrometer Prometheus em cada serviço; Kafka UI, painel do RabbitMQ e Mailpit para inspeção. | 🟢 existe: painéis e Actuator (aberto só no perfil `local`) · 🔵 planejado: métricas e saúde dos brokers (Sprint 5) |
@@ -418,7 +418,7 @@ Portas do ambiente local:
 
 | Componente | Porta |
 |---|---|
-| agendamento-service · notificacao-service · historico-service | 8081 · 8082 · 8083 |
+| scheduling-service · notification-service · history-service | 8081 · 8082 · 8083 |
 | Kafka (cliente) · Kafka UI | 9092 · 8090 |
 | RabbitMQ (AMQP) · painel | 5672 · 15672 |
 | Mailpit (SMTP) · caixa de entrada | 1025 · 8025 |
@@ -432,11 +432,11 @@ Portas do ambiente local:
 
 | Item | Onde | Situação |
 |---|---|---|
-| Constituição 2.1.0, specs F1 a F6, roadmap e 17 ADRs | `.specify/`, `specs/`, `docs/` | 🟢 existe |
+| Constituição 3.0.0, specs F1 a F6, roadmap e 18 ADRs | `.specify/`, `specs/`, `docs/` | 🟢 existe |
 | Referências: aulas, projetos de referência e normas | [`docs/referencias/`](../referencias/README.md) | 🟢 existe |
 | Modelo de dados em quatro versões, com imagens | [`docs/db/`](../db/README.md) | 🟢 existe |
 | Arquitetura de cada serviço, DAS e C4 dos níveis 1 a 3 | [`docs/arquitetura/`](../arquitetura/README.md), `docs/DAS/`, [`docs/c4/`](../c4/) | 🟢 existe |
-| Três módulos Maven com as dependências da stack e os pacotes documentados | `agendamento-service/`, `historico-service/`, `notificacao-service/` | 🟢 existe · 🔵 planejado: funcionalidades de F2 a F6 |
+| Três módulos Maven com as dependências da stack e os pacotes documentados | `scheduling-service/`, `history-service/`, `notification-service/` | 🟢 existe · 🔵 planejado: funcionalidades de F2 a F6 |
 | Autenticação e perfis (F1): emissão do JWT no agendamento, verificação no histórico, testes `F1_CA1` a `F1_CA14` | [`specs/001-autenticacao`](../../specs/001-autenticacao/spec.md), [relatório da Sprint 1](../sprints/sprint-1-relatorio.md) | 🟢 existe |
 | Regras ArchUnit de cada serviço (57 no total), verdes em `mvn verify` | `src/test/java/.../architecture` | 🟢 existe |
 | Imagem de cada serviço e ambiente local completo: serviços, bancos, Kafka, Kafka UI, RabbitMQ, Mailpit | `Dockerfile`, `docker-compose.yml` | 🟢 existe — subida completa ensaiada na Sprint 1 |
@@ -462,15 +462,15 @@ Caixa de saída (agendamento):
 
 | Parâmetro | Valor |
 |---|---|
-| Varredura de cada canal | a cada 5 s, lote de até 100 entregas `PENDENTE`, em ordem de `ocorrido_em` |
+| Varredura de cada canal | a cada 5 s, lote de até 100 entregas `PENDING`, em ordem de `occurred_at` |
 | Limite de tentativas por entrega | nenhum: uma entrega nunca é abandonada; da 10.ª tentativa em diante, log `WARN` e métrica de entregas atrasadas (Sprint 5) |
-| Retenção | entregas `PUBLICADO` há mais de 7 dias são expurgadas por uma tarefa diária (Sprint 5); o estado continua no tópico compactado e no histórico |
+| Retenção | entregas `PUBLISHED` há mais de 7 dias são expurgadas por uma tarefa diária (Sprint 5); o estado continua no tópico compactado e no histórico |
 
 Canal do histórico (Kafka):
 
 | Parâmetro | Valor |
 |---|---|
-| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, a mensagem vai para `hospital.consultas.eventos.DLT` |
+| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, a mensagem vai para `hospital.appointments.events.DLT` |
 | Confirmação do offset | manual, depois do commit no banco (`enable-auto-commit: false`) |
 | Reprocessamento da DLT | manual e documentado no README (Sprint 5): republicar pelo Kafka UI depois de corrigir a causa |
 
@@ -478,10 +478,10 @@ Canal das notificações (RabbitMQ) e envio:
 
 | Parâmetro | Valor |
 |---|---|
-| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, rejeição sem reenfileirar → `notificacao.consultas.dlq` |
+| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, rejeição sem reenfileirar → `notification.appointments.dlq` |
 | Envio de e-mail | timeout de 5 s; `Retry` do Resilience4j com até 2 repetições e espera de 2 s |
 | Circuit breaker do SMTP | janela deslizante de 10 chamadas; abre com 50 % de falha; 30 s aberto; 3 chamadas de prova |
-| Tentativas de envio por notificação | 3 ciclos do agendador (um por minuto); na terceira falha, `FALHA` com o motivo |
+| Tentativas de envio por notificação | 3 ciclos do agendador (um por minuto); na terceira falha, `FAILED` com o motivo |
 | Reprocessamento da DLQ | manual e documentado no README (Sprint 5): mover as mensagens no painel do RabbitMQ |
 
 ### 7.4 Pendências
@@ -505,9 +505,9 @@ Canal das notificações (RabbitMQ) e envio:
   um *tombstone* (valor nulo) para cada consulta dele. Política de LGPD: _A definir com stakeholders._
 - **Um nó, sem replicação.** Kafka e RabbitMQ em local não sobrevivem à perda do volume. Aceitável no
   escopo; qualquer ambiente compartilhado exigiria réplicas.
-- **Ordem depende da chave.** Se o produtor publicar sem `consultaId` como chave, a ordem por consulta
-  se perde. Mitigação: teste de integração do produtor e o descarte por `versao` no consumidor.
-- **Contrato duplicado.** Três cópias do `ConsultaAnuncio` podem divergir. Mitigação: o contrato é
+- **Ordem depende da chave.** Se o produtor publicar sem `appointmentId` como chave, a ordem por consulta
+  se perde. Mitigação: teste de integração do produtor e o descarte por `version` no consumidor.
+- **Contrato duplicado.** Três cópias do `AppointmentAnnouncement` podem divergir. Mitigação: o contrato é
   documentado num só lugar (roadmap) e cada consumidor testa a desserialização com o exemplo dele.
 - **Credenciais e tráfego sem TLS.** Senhas padrão (`guest` no RabbitMQ, `app` nos bancos) e conexões em texto puro só
   valem em local; os valores vêm do `.env`.
@@ -559,3 +559,4 @@ do [histórico](../c4/componentes-historico.drawio) e das [notificações](../c4
 | 16/12/2026 | 0.2 | Referências às aulas da Pós-Tech e aos projetos guardados em `docs/referencias`. | Felipe Dias Mac Dowell |
 | 18/12/2026 | 1.0 | Versão final para a Sprint 1: resumo para o arquiteto, parâmetros fixados e situação com os esqueletos e as regras ArchUnit da Sprint 0. | Felipe Dias Mac Dowell |
 | 19/12/2026 | 1.1 | Situação ao fim da Sprint 1: F1 entregue, três serviços no compose com a subida ensaiada, 57 regras ArchUnit; collection do Postman antecipada e ADR-016 e ADR-017. | Felipe Dias Mac Dowell |
+| 19/12/2026 | 1.2 | Código em inglês (ADR-018): serviços, pacotes, tabelas, propriedades e campos do contrato renomeados; os nomes citados aqui seguem o glossário do ADR. | Felipe Dias Mac Dowell |

@@ -1,6 +1,6 @@
 # DAS — Serviço de histórico
 
-**DAS · Documento de Arquitetura de Software · `historico-service`**
+**DAS · Documento de Arquitetura de Software · `history-service`**
 
 Como o histórico de consultas é mantido como cópia de leitura alimentada pelo Kafka, e como é
 consultado por GraphQL sem nunca chamar o agendamento.
@@ -9,7 +9,7 @@ consultado por GraphQL sem nunca chamar o agendamento.
 |---|---|
 | **Autor** | Felipe Dias Mac Dowell |
 | **Versão** | 1.1 — situação ao fim da Sprint 1, 19/12/2026 |
-| **Sistema** | `historico-service`, um dos três serviços do [sistema hospitalar](DAS-sistema-distribuido.md): o "serviço opcional" do enunciado |
+| **Sistema** | `history-service`, um dos três serviços do [sistema hospitalar](DAS-sistema-distribuido.md): o "serviço opcional" do enunciado |
 | **Escopo** | O consumo dos anúncios pelo Kafka, a atualização da cópia de leitura, a reconstrução a partir do tópico, a API GraphQL de leitura, a verificação do token e o banco do serviço. A produção dos anúncios está no [DAS do agendamento](DAS-agendamento.md). |
 | **Situação** | Em construção — a verificação do token existe (Sprint 1, F1); consumo e GraphQL na Sprint 4. |
 
@@ -27,10 +27,10 @@ Quando algo já existe mas vai ganhar uma parte nova, a situação mostra os doi
 |---|---|
 | Papel | Cópia de leitura das consultas, exposta só por GraphQL de leitura ([ADR-008](../adr/ADR-008-historico-como-modelo-de-leitura.md)). |
 | Arquitetura | Camadas: `controller` e `messaging` → `service` → `repository` ([ADR-003](../adr/ADR-003-camadas-no-historico.md)). |
-| Entrada | Kafka, grupo `historico-service`, offset confirmado depois do commit; 3 tentativas (1, 2 e 4 s) e depois `.DLT` ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md)). |
+| Entrada | Kafka, grupo `history-service`, offset confirmado depois do commit; 3 tentativas (1, 2 e 4 s) e depois `.DLT` ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md)). |
 | Escrita | Upsert por consulta com descarte por versão; reconstrução voltando o offset ao início (F5 FR-017). |
-| Leitura | `historicoPaciente` e `minhasConsultas`, `@BatchMapping` contra N+1; o paciente só vê as próprias consultas, pelo token. |
-| Prova em build | 15 regras ArchUnit (`ArchitectureTest`), entre elas `historico_nao_conhece_usuarios`; testes `F1_CA7` a `F1_CA10`. |
+| Leitura | `patientHistory` e `myAppointments`, `@BatchMapping` contra N+1; o paciente só vê as próprias consultas, pelo token. |
+| Prova em build | 15 regras ArchUnit (`ArchitectureTest`), entre elas `history_does_not_know_users`; testes `F1_CA7` a `F1_CA10`. |
 | Em aberto | Atraso aceitável entre agendamento e histórico: a definir com stakeholders. |
 
 ## Sumário
@@ -75,7 +75,7 @@ token vem da [F1](../../specs/001-autenticacao/spec.md).
 
 **Dentro do escopo**
 
-- Consumir `hospital.consultas.eventos` e manter uma linha por consulta, descartando versão antiga.
+- Consumir `hospital.appointments.events` e manter uma linha por consulta, descartando versão antiga.
 - Consultar o histórico de um paciente por período (todas, futuras, passadas), paginado e ordenado.
 - "Minhas consultas" para o paciente, sem identificação no argumento.
 - Verificar o JWT só com a chave pública do agendamento.
@@ -89,10 +89,10 @@ token vem da [F1](../../specs/001-autenticacao/spec.md).
 
 ### Quem pode o quê
 
-| Perfil | `historicoPaciente(pacienteId, ...)` | `minhasConsultas(...)` |
+| Perfil | `patientHistory(patientId, ...)` | `myAppointments(...)` |
 |---|---|---|
-| MEDICO, ENFERMEIRO | qualquer paciente | não se aplica |
-| PACIENTE | só com o `pacienteId` do próprio token; outro → `FORBIDDEN` | o próprio histórico, lido do token |
+| DOCTOR, NURSE | qualquer paciente | não se aplica |
+| PATIENT | só com o `patientId` do próprio token; outro → `FORBIDDEN` | o próprio histórico, lido do token |
 
 A identificação usada na decisão é sempre a do token, nunca a do argumento
 ([F5 FR-007](../../specs/005-historico-graphql/spec.md)).
@@ -106,12 +106,12 @@ A identificação usada na decisão é sempre a do token, nunca a do argumento
 ```mermaid
 flowchart LR
   pessoas([Médico, Enfermeiro e Paciente])
-  kf{{"Kafka · hospital.consultas.eventos<br/>compactado, chave consultaId"}}
-  dlt{{"hospital.consultas.eventos.DLT"}}
-  hi["historico-service :8083"]
-  db[("db-historico · PostgreSQL :5435")]
+  kf{{"Kafka · hospital.appointments.events<br/>compactado, chave appointmentId"}}
+  dlt{{"hospital.appointments.events.DLT"}}
+  hi["history-service :8083"]
+  db[("db-history · PostgreSQL :5435")]
   pessoas -- "POST /graphql · JWT" --> hi
-  kf -- "grupo historico-service" --> hi
+  kf -- "grupo history-service" --> hi
   hi -. "após 3 falhas" .-> dlt
   hi -- "JDBC" --> db
 ```
@@ -126,19 +126,19 @@ Detalhe dos pacotes, fluxos e regras ArchUnit: [`docs/arquitetura/historico-cama
 ```mermaid
 flowchart TB
   subgraph APRES["Apresentação — controller, messaging"]
-    gql["HistoricoGraphQlController<br/>@QueryMapping, @BatchMapping"]
-    lis["ConsultaAnuncioListener<br/>@KafkaListener"]
-    seg["SecurityConfig, AcessoPaciente"]
+    gql["HistoryGraphQlController<br/>@QueryMapping, @BatchMapping"]
+    lis["AppointmentAnnouncementListener<br/>@KafkaListener"]
+    seg["SecurityConfig, PatientAccess"]
     err["GraphQlExceptionResolver"]
   end
   subgraph SERV["Serviço — service, mapper"]
-    hs["HistoricoService"]
-    as["AtualizacaoHistoricoService<br/>@Transactional"]
-    map["HistoricoMapper"]
+    hs["HistoryService"]
+    as["HistoryUpdateService<br/>@Transactional"]
+    map["HistoryMapper"]
   end
   subgraph PERS["Persistência — repository, entity"]
     rep["Repositórios Spring Data JPA"]
-    ent["ConsultaHistorico, PacienteHistorico,<br/>MedicoHistorico"]
+    ent["AppointmentHistory, PatientHistory,<br/>DoctorHistory"]
   end
   gql --> hs --> rep
   lis --> as --> rep
@@ -151,13 +151,13 @@ _Figura 2 — Três camadas, duas entradas na de apresentação. Cada camada só
 
 | Componente | Camada | Papel | Situação |
 |---|---|---|---|
-| `HistoricoGraphQlController` | apresentação | `historicoPaciente`, `minhasConsultas` e o `@BatchMapping` do médico; valida, autoriza e delega. | 🔵 planejado |
-| `ConsultaAnuncioListener` | apresentação | `@KafkaListener` do grupo `historico-service`; desserializa e delega. | 🔵 planejado |
-| `SecurityConfig`, `AcessoPaciente` | apresentação | Resource Server só com a chave pública; regra do paciente. | 🟢 existe: `SecurityConfig` · 🔵 planejado: `AcessoPaciente` |
+| `HistoryGraphQlController` | apresentação | `patientHistory`, `myAppointments` e o `@BatchMapping` do médico; valida, autoriza e delega. | 🔵 planejado |
+| `AppointmentAnnouncementListener` | apresentação | `@KafkaListener` do grupo `history-service`; desserializa e delega. | 🔵 planejado |
+| `SecurityConfig`, `PatientAccess` | apresentação | Resource Server só com a chave pública; regra do paciente. | 🟢 existe: `SecurityConfig` · 🔵 planejado: `PatientAccess` |
 | `GraphQlExceptionResolver` | apresentação | `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`, sem rastro de pilha. | 🔵 planejado |
-| `HistoricoService` | serviço | Período, ordem, paginação, acesso do paciente. | 🔵 planejado |
-| `AtualizacaoHistoricoService` | serviço | Upsert por consulta, descarte por versão, numa transação. | 🔵 planejado |
-| `HistoricoMapper` | serviço | Entidade → DTO, escrito à mão. | 🔵 planejado |
+| `HistoryService` | serviço | Período, ordem, paginação, acesso do paciente. | 🔵 planejado |
+| `HistoryUpdateService` | serviço | Upsert por consulta, descarte por versão, numa transação. | 🔵 planejado |
+| `HistoryMapper` | serviço | Entidade → DTO, escrito à mão. | 🔵 planejado |
 | Repositórios e entidades | persistência | Spring Data JPA sobre as três tabelas. | 🔵 planejado |
 | `KafkaConfig` | config | Tópico compactado e DLT como `NewTopic`, retry do listener. | 🔵 planejado |
 
@@ -168,13 +168,13 @@ GraphiQL ligado só em ambiente local.
 
 | Query | Argumentos | Devolve |
 |---|---|---|
-| `historicoPaciente` | `pacienteId`, `periodo` (TODAS, FUTURAS, PASSADAS; padrão TODAS), `pagina` (padrão 0), `tamanho` (padrão 20, máximo 100) | `PaginaHistorico`: itens, total, página, se há próxima |
-| `minhasConsultas` | `periodo` (padrão FUTURAS) | lista de `ConsultaHistorico` do paciente do token |
+| `patientHistory` | `patientId`, `period` (ALL, UPCOMING, PAST; padrão ALL), `page` (padrão 0), `size` (padrão 20, máximo 100) | `HistoryPage`: itens, total, página, se há próxima |
+| `myAppointments` | `period` (padrão UPCOMING) | lista de `AppointmentHistory` do paciente do token |
 
 | Regra | Origem |
 |---|---|
 | "Futuras" em ordem da mais próxima para a mais distante; os outros filtros, da mais recente para a mais antiga. | [F5 FR-003](../../specs/005-historico-graphql/spec.md) |
-| `medico` de cada item resolvido em lote: no máximo 2 consultas ao banco para 50 itens. | [F5 FR-014, SC-004](../../specs/005-historico-graphql/spec.md) |
+| `doctor` de cada item resolvido em lote: no máximo 2 consultas ao banco para 50 itens. | [F5 FR-014, SC-004](../../specs/005-historico-graphql/spec.md) |
 | Observações clínicas só aparecem em consulta realizada; motivo do cancelamento, só em cancelada. | [F5 FR-004](../../specs/005-historico-graphql/spec.md) |
 | Erros com código padronizado e sem rastro de pilha. | [F5 FR-015](../../specs/005-historico-graphql/spec.md) |
 
@@ -183,18 +183,18 @@ GraphiQL ligado só em ambiente local.
 ```mermaid
 %%{init: {"sequence": {"actorMargin": 30, "width": 110}}}%%
 sequenceDiagram
-    participant KF as Kafka<br/>hospital.consultas.eventos
-    participant L as ConsultaAnuncioListener
-    participant S as AtualizacaoHistoricoService
-    participant DB as db-historico
+    participant KF as Kafka<br/>hospital.appointments.events
+    participant L as AppointmentAnnouncementListener
+    participant S as HistoryUpdateService
+    participant DB as db-history
     participant DLT as DLT
 
     rect rgba(43, 108, 176, 0.12)
         Note over KF,DLT: PLANEJADO
-        KF->>L: 1. anúncio (chave consultaId)
+        KF->>L: 1. anúncio (chave appointmentId)
         L->>S: 2. aplicar(anuncio)
-        S->>DB: 3. upsert paciente_historico e medico_historico
-        S->>DB: 4. INSERT ... ON CONFLICT (consulta_id) DO UPDATE<br/>WHERE consulta_historico.versao < EXCLUDED.versao
+        S->>DB: 3. upsert patient_history e doctor_history
+        S->>DB: 4. INSERT ... ON CONFLICT (appointment_id) DO UPDATE<br/>WHERE appointment_history.version < EXCLUDED.version
         alt versão menor ou igual à registrada
             DB-->>S: nenhuma linha alterada — descartado
         end
@@ -210,7 +210,7 @@ sequenceDiagram
 _Figura 3 — O offset só é confirmado depois do commit. Se o serviço cair entre os passos 5 e 6, o
 anúncio volta, e o passo 4 o descarta._
 
-- **Idempotência numa instrução só.** O `WHERE versao <` do upsert decide no banco, sem ler antes, e
+- **Idempotência numa instrução só.** O `WHERE version <` do upsert decide no banco, sem ler antes, e
   serve tanto para entrega repetida quanto para anúncio fora de ordem
   ([ADR-010](../adr/ADR-010-consumidores-idempotentes.md)).
 - **Mensagem venenosa não para a partição.** Depois das tentativas, ela vai para a DLT e o consumo
@@ -223,18 +223,18 @@ anúncio volta, e o passo 4 o descarta._
 %%{init: {"sequence": {"actorMargin": 30, "width": 110}}}%%
 sequenceDiagram
     participant P as Paciente
-    participant C as HistoricoGraphQlController
-    participant H as HistoricoService
-    participant DB as db-historico
+    participant C as HistoryGraphQlController
+    participant H as HistoryService
+    participant DB as db-history
 
     rect rgba(43, 108, 176, 0.12)
         Note over P,DB: PLANEJADO
-        P->>C: 1. POST /graphql — minhasConsultas(periodo: FUTURAS) { dataHora medico { nome } }
+        P->>C: 1. POST /graphql — myAppointments(period: UPCOMING) { scheduledAt doctor { name } }
         C->>C: 2. JWT verificado com a chave pública
-        C->>H: 3. pacienteId lido do token
-        H->>DB: 4. consultas futuras do paciente (ix_historico_paciente_data)
+        C->>H: 3. patientId lido do token
+        H->>DB: 4. consultas futuras do paciente (ix_history_patient_date)
         DB-->>H: itens
-        H-->>C: 5. DTOs pelo HistoricoMapper
+        H-->>C: 5. DTOs pelo HistoryMapper
         C->>DB: 6. @BatchMapping — todos os médicos da lista numa consulta
         C-->>P: 7. só os campos pedidos
     end
@@ -250,7 +250,7 @@ o estado completo da consulta, isso basta para refazer o banco
 
 1. Parar o serviço (ou o grupo de consumo).
 2. Apagar as tabelas do histórico, ou o volume do banco.
-3. Voltar o offset do grupo `historico-service` para o início
+3. Voltar o offset do grupo `history-service` para o início
    (`kafka-consumer-groups.sh --reset-offsets --to-earliest`).
 4. Subir o serviço: o listener relê o tópico e o upsert por versão reconstrói uma linha por consulta.
 
@@ -265,12 +265,12 @@ O histórico só **consome**. O lado de quem produz está no [DAS do agendamento
 
 | Item | Valor |
 |---|---|
-| Tópico | `hospital.consultas.eventos` — 3 partições, `cleanup.policy=compact` |
-| Grupo de consumo | `historico-service` |
-| Desserialização | JSON para o `ConsultaAnuncio` próprio do serviço (contrato duplicado, sem JAR comum) |
+| Tópico | `hospital.appointments.events` — 3 partições, `cleanup.policy=compact` |
+| Grupo de consumo | `history-service` |
+| Desserialização | JSON para o `AppointmentAnnouncement` próprio do serviço (contrato duplicado, sem JAR comum) |
 | Confirmação | Offset confirmado depois do commit no banco (ack manual por registro) |
 | Tentativas | 3, com espera entre elas |
-| Mensagens mortas | `hospital.consultas.eventos.DLT`, inspecionável na Kafka UI (http://localhost:8090) |
+| Mensagens mortas | `hospital.appointments.events.DLT`, inspecionável na Kafka UI (http://localhost:8090) |
 | Paralelismo | Até 3 consumidores no grupo (uma partição cada) |
 | Conexão | `kafka:29092` no compose, `localhost:9092` fora dele |
 | Situação | 🟢 existe: broker e interface · 🔵 planejado: tópico, DLT e listener |
@@ -290,7 +290,7 @@ O histórico só **consome**. O lado de quem produz está no [DAS do agendamento
   - Banco perdido é reconstruível (RNF8).
 - **Desempenho**
   - Consulta filtrada em menos de 1 s para um paciente com até 500 atendimentos
-    ([F5 SC-006](../../specs/005-historico-graphql/spec.md)), pelo índice `(paciente_id, data_hora)`.
+    ([F5 SC-006](../../specs/005-historico-graphql/spec.md)), pelo índice `(patient_id, scheduled_at)`.
   - Sem N+1: no máximo 2 consultas ao banco para uma lista de 50 itens com o médico
     ([F5 SC-004](../../specs/005-historico-graphql/spec.md)).
   - Atraso aceitável entre o agendamento e o histórico: _A definir com stakeholders._ É consistência
@@ -301,20 +301,20 @@ O histórico só **consome**. O lado de quem produz está no [DAS do agendamento
     `mapper`; `repository` só interfaces; `@Transactional` só em `service`.
 - **Observabilidade**
   - Actuator com a saúde do banco e do Kafka; métrica de atraso do grupo de consumo (*consumer lag*);
-    logs com `consultaId` e `eventId`.
+    logs com `appointmentId` e `eventId`.
 
 ---
 
 ## 5. Persistência
 
-PostgreSQL 16, banco `historico`, porta 5435 em local, migração única
-`V1__historico_de_consultas.sql`. Modelo e decisões em [`docs/db/`](../db/README.md#por-que-o-histórico-tem-três-tabelas-e-não-uma).
+PostgreSQL 16, banco `history`, porta 5435 em local, migração única
+`V1__appointment_history.sql`. Modelo e decisões em [`docs/db/`](../db/README.md#por-que-o-histórico-tem-três-tabelas-e-não-uma).
 
 | Tabela | Uma linha por | Observação |
 |---|---|---|
-| `consulta_historico` | consulta | `versao` e `ultimo_evento_id` para o descarte; `observacoes` e `motivo_cancelamento` chegam pelos anúncios. Índices `(paciente_id, data_hora)`, `(paciente_id, status)` e `(medico_id)`. |
-| `paciente_historico` | paciente | Nome como chegou no último anúncio; o e-mail não é guardado aqui. |
-| `medico_historico` | médico | Nome e especialidade; é a tabela que o `@BatchMapping` lê. |
+| `appointment_history` | consulta | `version` e `last_event_id` para o descarte; `notes` e `cancellation_reason` chegam pelos anúncios. Índices `(patient_id, scheduled_at)`, `(patient_id, status)` e `(doctor_id)`. |
+| `patient_history` | paciente | Nome como chegou no último anúncio; o e-mail não é guardado aqui. |
+| `doctor_history` | médico | Nome e especialidade; é a tabela que o `@BatchMapping` lê. |
 
 - **Toda coluna tem fonte no anúncio**: nada é preenchido por consulta ao agendamento.
 - **Por que PostgreSQL** e não MongoDB, Cassandra ou OpenSearch: as consultas são por paciente e
@@ -334,18 +334,18 @@ PostgreSQL 16, banco `historico`, porta 5435 em local, migração única
 |---|---|---|
 | Spec F5 com critérios de aceite, inclusive a reconstrução (CA17) | `specs/005-historico-graphql` | 🟢 existe |
 | Modelo de dados das três tabelas | `docs/db/v4-modelo-final.dbml` | 🟢 existe |
-| Módulo com as dependências (web, GraphQL, JPA, Flyway, Security, Kafka, Actuator) | `historico-service/pom.xml` | 🟢 existe |
-| Pacotes das camadas com `package-info` e classe de aplicação | `historico-service/src/main/java` | 🟢 existe · 🔵 planejado: classes de cada sprint |
-| Verificação do token (F1): Resource Server com a chave pública, validação de `exp` e `iss`, 401 e 403 em `ProblemDetail`; não sobe sem a chave | `historico-service/src/main/java/.../security` | 🟢 existe |
-| Testes `F1_CA7` a `F1_CA10` e de contexto com Testcontainers | `historico-service/src/test/java` | 🟢 existe |
+| Módulo com as dependências (web, GraphQL, JPA, Flyway, Security, Kafka, Actuator) | `history-service/pom.xml` | 🟢 existe |
+| Pacotes das camadas com `package-info` e classe de aplicação | `history-service/src/main/java` | 🟢 existe · 🔵 planejado: classes de cada sprint |
+| Verificação do token (F1): Resource Server com a chave pública, validação de `exp` e `iss`, 401 e 403 em `ProblemDetail`; não sobe sem a chave | `history-service/src/main/java/.../security` | 🟢 existe |
+| Testes `F1_CA7` a `F1_CA10` e de contexto com Testcontainers | `history-service/src/test/java` | 🟢 existe |
 | 15 regras ArchUnit | `ArchitectureTest` | 🟢 existe |
-| Imagem do serviço e bloco no compose, com a chave pública montada só aqui | `Dockerfile` (alvo `historico`), `docker-compose.yml` | 🟢 existe |
-| Banco `db-historico`, Kafka e Kafka UI | `docker-compose.yml` | 🟢 existe · 🔵 planejado: schema, tópico e DLT |
+| Imagem do serviço e bloco no compose, com a chave pública montada só aqui | `Dockerfile` (alvo `history`), `docker-compose.yml` | 🟢 existe |
+| Banco `db-history`, Kafka e Kafka UI | `docker-compose.yml` | 🟢 existe · 🔵 planejado: schema, tópico e DLT |
 
 ### 6.2 Planejado
 
-1. **Sprint 4:** `V1`, entidades e repositórios; tópico e DLT como `NewTopic`; `ConsultaAnuncioListener`
-   e `AtualizacaoHistoricoService`; `HistoricoGraphQlController` com `@BatchMapping`;
+1. **Sprint 4:** `V1`, entidades e repositórios; tópico e DLT como `NewTopic`; `AppointmentAnnouncementListener`
+   e `HistoryUpdateService`; `HistoryGraphQlController` com `@BatchMapping`;
    `GraphQlExceptionResolver`; testes com `HttpGraphQlTester` e Testcontainers PostgreSQL e Kafka;
    teste de reconstrução.
 2. **Sprint 5:** métrica de *consumer lag*, saúde do Kafka e procedimento de reprocessamento da DLT.
@@ -354,7 +354,7 @@ PostgreSQL 16, banco `historico`, porta 5435 em local, migração única
 
 | Parâmetro | Valor |
 |---|---|
-| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, a mensagem vai para `hospital.consultas.eventos.DLT` |
+| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, a mensagem vai para `hospital.appointments.events.DLT` |
 | Confirmação do offset | manual, depois do commit no banco (`enable-auto-commit: false`) |
 | Reprocessamento da DLT | manual e documentado no README (Sprint 5): republicar pelo Kafka UI depois de corrigir a causa |
 

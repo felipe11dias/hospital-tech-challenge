@@ -9,9 +9,9 @@
 
 		Cada serviço nasce na arquitetura que a constituição 2.0.0 fixa para ele, já com as
 		regras ArchUnit que a provam em build (Princípio VI):
-		  agendamento-service  → Arquitetura Limpa, REST          (ADR-002)
-		  historico-service    → camadas, GraphQL de leitura      (ADR-003)
-		  notificacao-service  → camadas, sem API de negócio      (ADR-004)
+		  scheduling-service   → Arquitetura Limpa, REST          (ADR-002)
+		  history-service      → camadas, GraphQL de leitura      (ADR-003)
+		  notification-service → camadas, sem API de negócio      (ADR-004)
 
 		A versão do Spring Boot é fixada pela constituição (.specify/memory/constitution.md,
 		seção "Stack Obrigatória") e justificada em docs/adr/ADR-012-spring-boot-4-2.md.
@@ -32,9 +32,9 @@
 	<description>Backend hospitalar em microsservicos — Tech Challenge Fase 3 (POSTECH)</description>
 
 	<modules>
-		<module>agendamento-service</module>
-		<module>historico-service</module>
-		<module>notificacao-service</module>
+		<module>scheduling-service</module>
+		<module>history-service</module>
+		<module>notification-service</module>
 	</modules>
 
 	<properties>
@@ -57,19 +57,19 @@
 				<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 				<version>${springdoc.version}</version>
 			</dependency>
-			<!-- Retry e circuit breaker no envio de e-mail do notificacao-service (F4 FR-012) -->
+			<!-- Retry e circuit breaker no envio de e-mail do notification-service (F4 FR-012) -->
 			<dependency>
 				<groupId>io.github.resilience4j</groupId>
 				<artifactId>resilience4j-spring-boot4</artifactId>
 				<version>${resilience4j.version}</version>
 			</dependency>
-			<!-- Scalar DateTime do GraphQL — só o historico-service expõe GraphQL (ADR-005) -->
+			<!-- Scalar DateTime do GraphQL — só o history-service expõe GraphQL (ADR-005) -->
 			<dependency>
 				<groupId>com.graphql-java</groupId>
 				<artifactId>graphql-java-extended-scalars</artifactId>
 				<version>${graphql-extended-scalars.version}</version>
 			</dependency>
-			<!-- Migrações do MongoDB do notificacao-service (ADR-015) -->
+			<!-- Migrações do MongoDB do notification-service (ADR-015) -->
 			<dependency>
 				<groupId>io.mongock</groupId>
 				<artifactId>mongock-springboot-v3</artifactId>

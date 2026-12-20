@@ -6,7 +6,7 @@
 
 **Status**: Aprovada para planejamento (`/speckit-plan`)
 
-**Serviço**: `agendamento-service` — o único que edita consultas e o único escritor do atendimento
+**Serviço**: `scheduling-service` — o único que edita consultas e o único escritor do atendimento
 clínico (ADR-001, ADR-011). REST (ADR-005), Arquitetura Limpa (ADR-002).
 
 **Input**: User description: "Médicos e enfermeiros modificam consultas existentes: remarcam,
