@@ -56,9 +56,11 @@ verificadores válidos, para a validação de CPF que a F2 traz.
 
 | Classe | Pacote | Conteúdo e invariantes |
 | --- | --- | --- |
-| `User` | `domain.entity.user` | `id` (UUID), `login`, `passwordHash`, `role`, `patientId`, `doctorId`, `nurseId` (anuláveis). Fábrica `reconstitute(...)` exige login não vazio de até 60 caracteres, perfil presente e exatamente um vínculo. `patientIdentification()`: `Optional` com o `patientId` para PATIENT; vazio para os outros; `InconsistentDataException` para PATIENT sem `patientId` (FR-005, edge case). |
-| `Role` | `domain.entity.user` | `enum`: `DOCTOR`, `NURSE`, `PATIENT`. Sem prefixo. |
-| `InconsistentDataException` | `domain.exception` | Defeito de dado do servidor (research R5). |
+| `User` | `domain.entity.user` | `id` (UUID), `login`, `passwordHash`, `role`, `patientId`, `doctorId`, `nurseId` (anuláveis), `createdAt`, `lastUpdatedAt`. Construtor privado e duas fábricas, no padrão das entidades da referência da Fase 2: `create(...)` (novo, sem id nem auditoria) e `restore(...)` (gravado, com id e auditoria); as duas passam pelos setters, que revalidam: `setLogin` (não vazio, até 60 caracteres), `changePasswordHash`, `setRole` e `linkPerson` (exatamente um vínculo). Acessores `getX()`; violação → `InvariantViolationException`. `patientIdentification()`: `Optional` com o `patientId` para PATIENT; vazio para os outros; `InconsistentDataException` para PATIENT sem `patientId` (FR-005, edge case). |
+| `Role` | `domain.entity.user` | `enum`: `DOCTOR`, `NURSE`, `PATIENT`. Sem prefixo. `from(String)` recusa nome desconhecido com `InvariantViolationException`. |
+| `Guard` | `domain` | `requireNonNull`, `requireNonBlank` (devolve o texto aparado), `require`, `trimToNull`; toda violação é `InvariantViolationException`. |
+| `DomainException`, `InvariantViolationException` | `domain.exception` | Base abstrata das exceções de negócio; invariante violada (uma `IllegalArgumentException`). |
+| `InconsistentDataException` | `domain.exception` | Filha de `DomainException`: defeito de dado do servidor (research R5). |
 
 ### application
 
@@ -79,7 +81,7 @@ verificadores válidos, para a validação de CPF que a F2 traz.
 | `UserGateway` | `adapter.gateway` | implementa `IUserGateway`: `UserData` → `User`, `ROLE_DOCTOR` → `Role.DOCTOR` |
 | `TokenGateway` | `adapter.gateway` | implementa `ITokenGateway`: `User` → `TokenData` (claims do [contrato](contracts/jwt-claims.md)) → `ITokenEncoder` |
 | `IUserDataSource` | `adapter.datasource` | `Optional<UserData> findByLogin(String login)` |
-| `UserData` | `adapter.datasource.data` | `record (UUID id, String login, String passwordHash, String role, UUID patientId, UUID doctorId, UUID nurseId)`; `role` com prefixo, como no banco |
+| `UserData` | `adapter.datasource.data` | `record (UUID id, String login, String passwordHash, String role, UUID patientId, UUID doctorId, UUID nurseId, Instant createdAt, Instant lastUpdatedAt)`; `role` com prefixo, como no banco |
 | `ITokenEncoder` | `adapter.service` | `String encode(TokenData data)` |
 | `TokenData` | `adapter.service.data` | `record (String sub, String uid, List<String> roles, String patientId, String iss, Instant issuedAt, Instant expiresAt)` |
 | `AuthPresenter` | `adapter.presenter` | `CredentialDTO` → `CredentialView`; `IssuedTokenDTO` → `TokenView` |
@@ -90,7 +92,8 @@ verificadores válidos, para a validação de CPF que a F2 traz.
 
 | Classe | Pacote | Papel |
 | --- | --- | --- |
-| `UserJpaEntity`, `RoleJpaEntity` | `infrastructure.persistence.jpa.user` | Mapeiam `user_account` e `role`; o vínculo `user_role` é `@ManyToMany` com `@JoinTable`, lido junto (`JOIN FETCH`). Os vínculos de pessoa são colunas UUID, sem entidade de pessoa nesta sprint (research R13). |
+| `AuditableJpaEntity` | `infrastructure.persistence.jpa.audit` | `@MappedSuperclass` com `created_at`, `last_updated_at`, `created_by` e `last_updated_by`, só leitura na F1. |
+| `UserJpaEntity`, `RoleJpaEntity` | `infrastructure.persistence.jpa.user` | Herdam `AuditableJpaEntity`; mapeiam `user_account` e `role`; o vínculo `user_role` é `@ManyToMany` com `@JoinTable`, lido junto (`JOIN FETCH`). Os vínculos de pessoa são colunas UUID, sem entidade de pessoa nesta sprint (research R13). |
 | `UserJpaRepository` | idem | `Spring Data`: `findByLoginWithRole(login)` |
 | `UserDataSourceJpa` | idem | implementa `IUserDataSource`; `UserJpaEntity` → `UserData` |
 

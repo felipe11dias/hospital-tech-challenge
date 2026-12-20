@@ -450,7 +450,7 @@ Objetivo: médicos e enfermeiros criam e alteram consultas pela API REST, com as
 
 - [ ] Confirmar com o professor a leitura do ADR-005 e o uso dos dois brokers ([riscos](#riscos-e-pendências))
 - [ ] `plan.md` e `tasks.md` de F2 e F3
-- [ ] Domínio `Appointment` com transições (FR-013 da F3) e `Atendimento` no mesmo agregado ([ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md)); exceções de domínio; limite de tamanho das observações
+- [ ] Domínio `Appointment` com transições (FR-013 da F3) e `Encounter` no mesmo agregado ([ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md)); exceções de domínio; limite de tamanho das observações
 - [ ] Use cases `ScheduleAppointment`, `FindAppointment`, `RescheduleAppointment`, `CancelAppointment`, `RecordEncounter`
 - [ ] `V2__appointment_and_encounter.sql` com índice único parcial da RN2; `V3__published_event.sql` com `published_event` e `event_delivery`
 - [ ] Caixa de saída: anúncio e entregas por canal na mesma unidade; publicação após o commit; uma varredura por canal a cada 5 s, lote de até 100; decidir `FOR UPDATE SKIP LOCKED`

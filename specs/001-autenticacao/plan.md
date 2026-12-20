@@ -96,8 +96,9 @@ docker-compose.yml                                 # + blocos scheduling, histor
 
 scheduling-service/src/main/java/br/com/fiap/hospital/scheduling/
 ├── domain/
+│   ├── Guard                  cláusulas de guarda das invariantes
 │   ├── entity/user/           User, Role
-│   └── exception/             InconsistentDataException
+│   └── exception/             DomainException, InvariantViolationException, InconsistentDataException
 ├── application/
 │   ├── gateway/               IUserGateway, ITokenGateway
 │   ├── usecase/auth/          LoadCredentialUseCase, IssueTokenUseCase

@@ -87,7 +87,7 @@ Especificações que ele cumpre: [F1 — autenticação](../../specs/001-autenti
 
 | Regra | Camada | Classe |
 |---|---|---|
-| Data futura (F2 RN1), motivo ≤ 500, transições (F3 FR-013), observação obrigatória (F3 FR-007) | domain | `Appointment`, `Atendimento` |
+| Data futura (F2 RN1), motivo ≤ 500, transições (F3 FR-013), observação obrigatória (F3 FR-007) | domain | `Appointment`, `Encounter` |
 | Agenda livre (F2 RN2) | application | `ScheduleAvailabilityPolicy` + índice único parcial no banco |
 | Anúncio na mesma transação, uma entrega por canal (F2 FR-010) | application + infrastructure | `IAnnouncementGateway`, `IUnitOfWork`, publicadores |
 | Versão divergente (F3 FR-009) e ausente (F3 FR-015) | infrastructure + domain | `If-Match` → `VersionConflictException` |
@@ -167,9 +167,9 @@ interface declarada numa camada mais interna. Toda dependência de código apont
 
 | Componente | Camada | Papel | Situação |
 |---|---|---|---|
-| `User`, `Role`, `InconsistentDataException` | domain | Invariantes do usuário e a identificação de paciente do token, sem framework. | 🟢 existe |
-| `Appointment`, `Atendimento`, pessoas, value objects, demais exceções | domain | Invariantes e transições, sem framework. | 🔵 planejado |
-| Casos de uso (`LoadCredential`, `IssueToken`; `Agendar`, `Buscar`, `Remarcar`, `Cancelar`, `RecordEncounter`) | application | Um por intenção do usuário; fábrica `create(...)` e método `run(dto)`. | 🟢 existe: os dois de autenticação · 🔵 planejado: os de consulta |
+| `User`, `Role`, `Guard`, `DomainException`, `InvariantViolationException`, `InconsistentDataException` | domain | Invariantes do usuário e a identificação de paciente do token, sem framework; entidade com fábricas `create`/`restore` e setters que revalidam, no padrão da referência da Fase 2. | 🟢 existe |
+| `Appointment`, `Encounter`, pessoas, value objects, demais exceções | domain | Invariantes e transições, sem framework. | 🔵 planejado |
+| Casos de uso (`LoadCredential`, `IssueToken`; `Schedule`, `Find`, `Reschedule`, `Cancel`, `RecordEncounter`) | application | Um por intenção do usuário; fábrica `create(...)` e método `run(dto)`. | 🟢 existe: os dois de autenticação · 🔵 planejado: os de consulta |
 | `ScheduleAvailabilityPolicy` | application | RN2 pela porta, antes de gravar. | 🔵 planejado |
 | Portas (`IUserGateway`, `ITokenGateway`; `IAppointmentGateway`, `IAnnouncementGateway`, `IUnitOfWork`…) | application | O que o núcleo precisa do mundo de fora. Sem `IPasswordEncoder`: nenhum caso de uso cifra senha na F1 ([research R2](../../specs/001-autenticacao/research.md#r2--quem-confere-a-senha)). | 🟢 existe: as de identidade e token · 🔵 planejado: as de consulta e anúncio |
 | `AuthController`, `AppointmentController` | adapter | Montam gateways e casos de uso; pedem a publicação depois do commit. | 🟢 existe: `AuthController` · 🔵 planejado: `AppointmentController` |

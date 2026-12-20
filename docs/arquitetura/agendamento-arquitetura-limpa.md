@@ -60,11 +60,13 @@ Kafka com chave, ordem por partição, p. 5) e [Aula 5](../referencias/aulas/fas
 ```text
 br.com.fiap.hospital.scheduling
 ├── domain           só JDK
+│   ├── Guard             requireNonNull, requireNonBlank, require → InvariantViolationException
 │   ├── entity/appointment Appointment, AppointmentStatus, Encounter
 │   ├── entity/person     Patient, Doctor, Nurse
 │   ├── entity/user       User, Role
 │   ├── vo                Cpf, Crm, Coren, Email, Reason (records)
-│   └── exception         BusinessRule, ResourceNotFound, ScheduleConflict, VersionConflict
+│   └── exception         DomainException e filhas (InconsistentData, ResourceNotFound,
+│                         ScheduleConflict, VersionConflict), InvariantViolation
 ├── application      só domain
 │   ├── usecase/appointment Schedule, Find, Reschedule, Cancel, RecordEncounter
 │   ├── usecase/auth      LoadCredential, IssueToken
@@ -118,7 +120,7 @@ POST /api/v1/auth/token  (HTTP Basic)
 
 | Regra | Camada | Classe |
 | --- | --- | --- |
-| Data futura (F2 RN1), motivo ≤ 500, transições (F3 FR-013), observação obrigatória | domain | `Appointment`, `Atendimento` |
+| Data futura (F2 RN1), motivo ≤ 500, transições (F3 FR-013), observação obrigatória | domain | `Appointment`, `Encounter` |
 | Agenda livre (F2 RN2) | application | `ScheduleAvailabilityPolicy` + índice único parcial no banco |
 | Anúncio na mesma transação (F2 FR-010) | application + infra | `IAnnouncementGateway`, `IUnitOfWork` |
 | Versão divergente (F3 FR-009) e ausente (F3 FR-015) | infra + domain | `If-Match` → `VersionConflictException` |
@@ -129,6 +131,10 @@ POST /api/v1/auth/token  (HTTP Basic)
 
 | Padrão | Onde | Problema que resolve |
 | --- | --- | --- |
+| Entidade com fábricas `create` / `restore` e construtor privado | `domain/entity` (`User`; as de consulta e pessoa seguem o mesmo molde) | Toda instância passa pela mesma validação; `restore` exige o id e traz a auditoria (Aula 03; padrão das entidades da referência da Fase 2) |
+| Setter que revalida, e `fill` pelos setters | `User.setLogin`, `changePasswordHash`, `setRole`, `linkPerson` | A entidade continua válida depois de criada, e a regra de cada campo mora num lugar só |
+| Cláusula de guarda | `Guard` → `InvariantViolationException` | A validação lê como uma frase e sempre lança o mesmo tipo, distinguível de uma `IllegalArgumentException` de biblioteca |
+| Enum com `from(String)` | `Role` | Valor desconhecido vira erro de domínio, não `IllegalArgumentException` do `valueOf` |
 | Caso de uso por intenção | `application/usecase` | A regra de cada ação num lugar só, testável sem Spring |
 | Porta e adaptador (gateway) | `application/gateway` ↔ `adapter/gateway` | O caso de uso não conhece JPA, AMQP nem JWT |
 | Unidade de trabalho | `IUnitOfWork` | Transação sem `@Transactional` no núcleo |
@@ -146,7 +152,13 @@ POST /api/v1/auth/token  (HTTP Basic)
   da infraestrutura.
 - **Sem recuperação de senha nem e-mail** neste serviço — o e-mail é responsabilidade do
   `notification-service`, por anúncio.
-- **Nomes em português** no domínio (constituição), em vez do inglês da referência.
+- **Entidades no molde da referência, com três ajustes.** Os instantes de auditoria são `Instant`,
+  não `LocalDateTime`, porque as colunas são `timestamptz` e o serviço já trabalha com `Instant`
+  (JWT, `Clock`). O perfil é o enum `Role` sem o prefixo `ROLE_` ([ADR-007](../adr/ADR-007-jwt-rs256-emitido-pelo-agendamento.md),
+  [ADR-013](../adr/ADR-013-identidade-perfis-e-cadastro-por-tipo-de-pessoa.md)), e não o `RoleName`
+  da referência. E a `AuditableJpaEntity` só lê as colunas na F1, porque o usuário nasce pela carga
+  inicial; o `AuditingEntityListener` entra com a primeira escrita, na Sprint 2.
+- **Nomes em inglês** no código, como na referência ([ADR-018](../adr/ADR-018-codigo-em-ingles.md)).
 
 ## 6. Como o build verifica
 
