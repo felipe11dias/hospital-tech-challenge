@@ -46,7 +46,7 @@ class ContextWithoutPublicKeyIT {
 
     @Test
     void doesNotStartWithMalformedContent() throws Exception {
-        Path invalid = Files.writeString(folder.resolve("invalida.pem"), "isto não é uma chave");
+        Path invalid = Files.writeString(folder.resolve("invalid.pem"), "isto não é uma chave");
 
         assertThatThrownBy(() -> start(invalid.toUri().toString()))
                 .hasStackTraceContaining("não é uma chave RSA no formato X.509");
