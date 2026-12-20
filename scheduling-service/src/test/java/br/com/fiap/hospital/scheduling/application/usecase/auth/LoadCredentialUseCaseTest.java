@@ -24,7 +24,7 @@ class LoadCredentialUseCaseTest {
 
     @Test
     void unknownLoginReturnsEmpty() {
-        assertThat(LoadCredentialUseCase.create(users).run("fantasma")).isEmpty();
+        assertThat(LoadCredentialUseCase.create(users).run("ghost")).isEmpty();
     }
 
     @Test

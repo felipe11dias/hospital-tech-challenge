@@ -50,6 +50,6 @@ class UserGatewayTest {
 
     @Test
     void unknownLoginReturnsEmpty() {
-        assertThat(UserGateway.create(login -> Optional.empty()).findByLogin("fantasma")).isEmpty();
+        assertThat(UserGateway.create(login -> Optional.empty()).findByLogin("ghost")).isEmpty();
     }
 }

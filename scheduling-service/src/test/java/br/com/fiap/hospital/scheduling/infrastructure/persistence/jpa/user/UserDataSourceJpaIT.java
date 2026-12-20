@@ -59,6 +59,6 @@ class UserDataSourceJpaIT {
 
     @Test
     void unknownLoginReturnsEmpty() {
-        assertThat(users.findByLogin("fantasma")).isEmpty();
+        assertThat(users.findByLogin("ghost")).isEmpty();
     }
 }

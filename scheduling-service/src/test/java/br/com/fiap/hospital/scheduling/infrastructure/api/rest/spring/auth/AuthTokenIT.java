@@ -99,7 +99,7 @@ class AuthTokenIT {
 
     @Test
     void F1_CA3_wrongPasswordReceives401WithoutToken() throws Exception {
-        HttpResponse<String> response = requestToken("dr.house", "senha-errada");
+        HttpResponse<String> response = requestToken("dr.house", "wrong-password");
 
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(response.headers().firstValue("WWW-Authenticate")).contains("Basic realm=\"scheduling\"");
@@ -113,8 +113,8 @@ class AuthTokenIT {
 
     @Test
     void F1_CA4_unknownUserReceivesSameResponseAsWrongPassword() throws Exception {
-        HttpResponse<String> wrongPassword = requestToken("dr.house", "senha-errada");
-        HttpResponse<String> nonexistent = requestToken("fantasma", "senha-errada");
+        HttpResponse<String> wrongPassword = requestToken("dr.house", "wrong-password");
+        HttpResponse<String> nonexistent = requestToken("ghost", "wrong-password");
 
         assertThat(nonexistent.statusCode()).isEqualTo(wrongPassword.statusCode());
         assertThat(headers(nonexistent)).isEqualTo(headers(wrongPassword));
@@ -171,7 +171,7 @@ class AuthTokenIT {
 
     @Test
     void noBasicHeaderReceivesSameResponse() throws Exception {
-        HttpResponse<String> wrongPassword = requestToken("dr.house", "senha-errada");
+        HttpResponse<String> wrongPassword = requestToken("dr.house", "wrong-password");
         HttpResponse<String> withoutHeader = http.send(
                 HttpRequest.newBuilder(address()).POST(HttpRequest.BodyPublishers.noBody()).build(),
                 HttpResponse.BodyHandlers.ofString());
