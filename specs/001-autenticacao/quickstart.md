@@ -59,8 +59,8 @@ curl -s -X POST -u paciente.maria:<senha> localhost:8081/api/v1/auth/token
 ## 4. Credenciais erradas
 
 ```bash
-curl -si -X POST -u dr.house:errada localhost:8081/api/v1/auth/token
-curl -si -X POST -u ninguem:errada localhost:8081/api/v1/auth/token
+curl -si -X POST -u dr.house:wrong-password localhost:8081/api/v1/auth/token
+curl -si -X POST -u nobody:wrong-password localhost:8081/api/v1/auth/token
 ```
 
 Esperado: as duas respostas iguais — `401`, `WWW-Authenticate: Basic realm="scheduling"` e o

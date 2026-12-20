@@ -23,7 +23,7 @@ class PasswordEncoderConfigTest {
 
         assertThat(hash).startsWith("$2a$10$");
         assertThat(encoder.matches("Senha@Medico1", hash)).isTrue();
-        assertThat(encoder.matches("senha-errada", hash)).isFalse();
+        assertThat(encoder.matches("wrong-password", hash)).isFalse();
     }
 
     @Test

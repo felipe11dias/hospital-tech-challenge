@@ -43,9 +43,9 @@ class IssueTokenUseCaseTest {
     void unknownUserDoesNotIssue() {
         IUserGateway nobody = login -> Optional.empty();
 
-        assertThatThrownBy(() -> IssueTokenUseCase.create(nobody, tokens, clock).run("fantasma"))
+        assertThatThrownBy(() -> IssueTokenUseCase.create(nobody, tokens, clock).run("ghost"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("fantasma");
+                .hasMessageContaining("ghost");
         assertThat(tokens.calls).isEmpty();
     }
 

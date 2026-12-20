@@ -457,7 +457,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "senha-errada",
+                  "value": "wrong-password",
                   "type": "string"
                 }
               ]
@@ -493,12 +493,12 @@
               "basic": [
                 {
                   "key": "username",
-                  "value": "ninguem",
+                  "value": "nobody",
                   "type": "string"
                 },
                 {
                   "key": "password",
-                  "value": "senha-errada",
+                  "value": "wrong-password",
                   "type": "string"
                 }
               ]
@@ -999,7 +999,7 @@
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
                   "pm.test(\"Tipo inconsistent-data\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/inconsistent-data\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
-                  "pm.test(\"Sem detalhe interno\", () => pm.expect(pm.response.json().detail).to.not.include(\"medico.inconsistente\"));"
+                  "pm.test(\"Sem detalhe interno\", () => pm.expect(pm.response.json().detail).to.not.include(\"inconsistent.doctor\"));"
                 ]
               }
             }
@@ -1014,7 +1014,7 @@
               "basic": [
                 {
                   "key": "username",
-                  "value": "medico.inconsistente",
+                  "value": "inconsistent.doctor",
                   "type": "string"
                 },
                 {

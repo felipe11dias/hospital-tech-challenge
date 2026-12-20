@@ -1,6 +1,6 @@
 # Prints da collection
 
-Gerados por `postman/tools/generate-prints.py` a partir da execução real da collection em 2026-12-20 00:38 UTC. Um print por requisição, com o resultado das verificações automáticas.
+Gerados por `postman/tools/generate-prints.py` a partir da execução real da collection em 2026-12-20 04:00 UTC. Um print por requisição, com o resultado das verificações automáticas.
 
 | Print | Pasta | Cenário | Status | Verificações |
 | --- | --- | --- | --- | --- |
