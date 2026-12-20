@@ -8,6 +8,7 @@ import br.com.fiap.hospital.scheduling.adapter.datasource.data.UserData;
 import br.com.fiap.hospital.scheduling.application.gateway.IUserGateway;
 import br.com.fiap.hospital.scheduling.domain.entity.user.Role;
 import br.com.fiap.hospital.scheduling.domain.entity.user.User;
+import br.com.fiap.hospital.scheduling.domain.exception.InvariantViolationException;
 
 /**
  * Traduz o usuário gravado para o domínio: {@code ROLE_DOCTOR} vira {@link Role#DOCTOR}
@@ -37,14 +38,14 @@ public final class UserGateway implements IUserGateway {
             throw new IllegalStateException("Perfil gravado fora do padrão ROLE_*: " + storedName);
         }
         try {
-            return Role.valueOf(storedName.substring(PREFIX.length()));
-        } catch (IllegalArgumentException unknown) {
+            return Role.from(storedName.substring(PREFIX.length()));
+        } catch (InvariantViolationException unknown) {
             throw new IllegalStateException("Perfil gravado desconhecido: " + storedName, unknown);
         }
     }
 
     private static User toDomain(UserData data) {
-        return User.reconstitute(data.id(), data.login(), data.passwordHash(), roleOf(data.role()),
-                data.patientId(), data.doctorId(), data.nurseId());
+        return User.restore(data.id(), data.login(), data.passwordHash(), roleOf(data.role()),
+                data.patientId(), data.doctorId(), data.nurseId(), data.createdAt(), data.lastUpdatedAt());
     }
 }

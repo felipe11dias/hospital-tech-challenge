@@ -1,94 +1,92 @@
 package br.com.fiap.hospital.scheduling.domain.entity.user;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import br.com.fiap.hospital.scheduling.domain.Guard;
 import br.com.fiap.hospital.scheduling.domain.exception.InconsistentDataException;
 
 /**
  * Quem acessa o sistema: login, hash da senha, um único perfil e o vínculo com exatamente um
  * cadastro de pessoa (F1 FR-001, FR-013; ADR-013). O nome exibido vem do cadastro, não daqui.
  *
- * <p>O usuário nasce por migração, nunca pela API (F1, fora do escopo): por isso a única fábrica
- * é {@link #reconstitute}, que recusa um estado que o banco não deveria ter guardado.
+ * <p>Não existe instância inválida: {@link #create} e {@link #restore} passam pela mesma
+ * validação, e cada setter revalida o campo que altera. Invariantes: login não vazio e com até 60
+ * caracteres; hash de senha não vazio; um perfil; exatamente um vínculo de pessoa. Que o vínculo
+ * seja do tipo do perfil não é invariante, porque o banco não o garante: é conferido na emissão do
+ * token ({@link #checkPersonMatchesRole}).
  */
 public final class User {
 
     static final int MAX_LOGIN_LENGTH = 60;
 
     private final UUID id;
-    private final String login;
-    private final String passwordHash;
-    private final Role role;
-    private final UUID patientId;
-    private final UUID doctorId;
-    private final UUID nurseId;
+    private String login;
+    private String passwordHash;
+    private Role role;
+    private UUID patientId;
+    private UUID doctorId;
+    private UUID nurseId;
+    private final Instant createdAt;
+    private final Instant lastUpdatedAt;
 
-    private User(UUID id, String login, String passwordHash, Role role,
-                    UUID patientId, UUID doctorId, UUID nurseId) {
+    private User(UUID id, Instant createdAt, Instant lastUpdatedAt) {
         this.id = id;
-        this.login = login;
-        this.passwordHash = passwordHash;
-        this.role = role;
-        this.patientId = patientId;
-        this.doctorId = doctorId;
-        this.nurseId = nurseId;
+        this.createdAt = createdAt;
+        this.lastUpdatedAt = lastUpdatedAt;
+    }
+
+    /** Usuário novo, ainda sem id nem auditoria. Na F1 o usuário só nasce pela carga inicial (V1). */
+    public static User create(String login, String passwordHash, Role role,
+                              UUID patientId, UUID doctorId, UUID nurseId) {
+        return fill(new User(null, null, null), login, passwordHash, role, patientId, doctorId, nurseId);
+    }
+
+    /** Usuário reconstruído a partir da origem de dados, com id e auditoria conhecidos. */
+    public static User restore(UUID id, String login, String passwordHash, Role role,
+                               UUID patientId, UUID doctorId, UUID nurseId,
+                               Instant createdAt, Instant lastUpdatedAt) {
+        User user = new User(Guard.requireNonNull(id, "O usuário precisa de identificação."), createdAt, lastUpdatedAt);
+        return fill(user, login, passwordHash, role, patientId, doctorId, nurseId);
+    }
+
+    private static User fill(User user, String login, String passwordHash, Role role,
+                             UUID patientId, UUID doctorId, UUID nurseId) {
+        user.setLogin(login);
+        user.changePasswordHash(passwordHash);
+        user.setRole(role);
+        user.linkPerson(patientId, doctorId, nurseId);
+        return user;
+    }
+
+    public void setLogin(String login) {
+        String validated = Guard.requireNonBlank(login, "O login do usuário é obrigatório.");
+        Guard.require(validated.length() <= MAX_LOGIN_LENGTH, "O login do usuário tem no máximo 60 caracteres.");
+        this.login = validated;
+    }
+
+    /** Recebe o hash já calculado: o domínio não conhece o algoritmo de hashing. */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = Guard.requireNonBlank(passwordHash, "O usuário precisa do hash da senha.");
+    }
+
+    public void setRole(Role role) {
+        this.role = Guard.requireNonNull(role, "O usuário precisa de um perfil.");
     }
 
     /**
-     * Recria um usuário já gravado, conferindo as invariantes que valem sempre.
-     *
-     * @throws IllegalArgumentException se o login for vazio ou maior que 60 caracteres, se faltar
-     *         identificação, hash ou perfil, ou se o usuário não tiver exatamente um vínculo de pessoa
+     * Troca o vínculo de pessoa. Os três chegam juntos porque a invariante é do conjunto: um e só um
+     * deles preenchido (ADR-013).
      */
-    public static User reconstitute(UUID id, String login, String passwordHash, Role role,
-                                       UUID patientId, UUID doctorId, UUID nurseId) {
-        Objects.requireNonNull(id, "O usuário precisa de identificação.");
-        if (login == null || login.isBlank()) {
-            throw new IllegalArgumentException("O login do usuário é obrigatório.");
-        }
-        if (login.length() > MAX_LOGIN_LENGTH) {
-            throw new IllegalArgumentException("O login do usuário tem no máximo 60 caracteres.");
-        }
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new IllegalArgumentException("O usuário precisa do hash da senha.");
-        }
-        Objects.requireNonNull(role, "O usuário precisa de um perfil.");
+    public void linkPerson(UUID patientId, UUID doctorId, UUID nurseId) {
         long links = Stream.of(patientId, doctorId, nurseId).filter(Objects::nonNull).count();
-        if (links != 1) {
-            throw new IllegalArgumentException("O usuário precisa estar vinculado a exatamente um cadastro de pessoa.");
-        }
-        return new User(id, login, passwordHash, role, patientId, doctorId, nurseId);
-    }
-
-    public UUID id() {
-        return id;
-    }
-
-    public String login() {
-        return login;
-    }
-
-    public String passwordHash() {
-        return passwordHash;
-    }
-
-    public Role role() {
-        return role;
-    }
-
-    public Optional<UUID> patientId() {
-        return Optional.ofNullable(patientId);
-    }
-
-    public Optional<UUID> doctorId() {
-        return Optional.ofNullable(doctorId);
-    }
-
-    public Optional<UUID> nurseId() {
-        return Optional.ofNullable(nurseId);
+        Guard.require(links == 1, "O usuário precisa estar vinculado a exatamente um cadastro de pessoa.");
+        this.patientId = patientId;
+        this.doctorId = doctorId;
+        this.nurseId = nurseId;
     }
 
     /**
@@ -128,18 +126,42 @@ public final class User {
         return Optional.of(patientId);
     }
 
-    @Override
-    public boolean equals(Object other) {
-        return other instanceof User user && id.equals(user.id);
+    public UUID getId() {
+        return id;
     }
 
-    @Override
-    public int hashCode() {
-        return id.hashCode();
+    public String getLogin() {
+        return login;
     }
 
-    @Override
-    public String toString() {
-        return "User[id=" + id + ", login=" + login + ", role=" + role + "]";
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    /** Vínculo com o cadastro de paciente, ou {@code null}. */
+    public UUID getPatientId() {
+        return patientId;
+    }
+
+    /** Vínculo com o cadastro de médico, ou {@code null}. */
+    public UUID getDoctorId() {
+        return doctorId;
+    }
+
+    /** Vínculo com o cadastro de enfermeiro, ou {@code null}. */
+    public UUID getNurseId() {
+        return nurseId;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getLastUpdatedAt() {
+        return lastUpdatedAt;
     }
 }
