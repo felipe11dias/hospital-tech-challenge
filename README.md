@@ -6,9 +6,9 @@ seu problema e com banco próprio, integrados só por eventos — **Kafka** para
 
 | Serviço | Faz | Arquitetura | API | Banco |
 | --- | --- | --- | --- | --- |
-| `agendamento-service` | Autentica, emite o token, agenda, altera, cancela, registra o atendimento | **Arquitetura Limpa** | **REST** | PostgreSQL |
-| `historico-service` | Responde consultas flexíveis sobre o histórico | **Camadas** | **GraphQL** (só leitura) | PostgreSQL |
-| `notificacao-service` | Envia confirmação imediata e lembrete de 24 h | **Camadas** | nenhuma | MongoDB |
+| `scheduling-service` | Autentica, emite o token, agenda, altera, cancela, registra o atendimento | **Arquitetura Limpa** | **REST** | PostgreSQL |
+| `history-service` | Responde consultas flexíveis sobre o histórico | **Camadas** | **GraphQL** (só leitura) | PostgreSQL |
+| `notification-service` | Envia confirmação imediata e lembrete de 24 h | **Camadas** | nenhuma | MongoDB |
 
 O projeto é desenvolvido por **SDD (Spec-Driven Development)**: nenhuma linha de código de
 produção antes da especificação e do plano que ela implementa. A governança está em
@@ -34,7 +34,7 @@ produção antes da especificação e do plano que ela implementa. A governança
 | --- | --- | --- | --- |
 | Autenticação com Spring Security e acesso por perfil | HTTP Basic troca credenciais por JWT RS256 emitido pelo agendamento; o histórico verifica só com a chave pública | [F1](specs/001-autenticacao/spec.md) | 1 |
 | Médico vê e edita histórico; enfermeiro registra consultas e acessa histórico; paciente vê só as suas | Matriz de permissões, cada linha com teste automatizado | [F1](specs/001-autenticacao/spec.md#matriz-de-permissões) | 1 a 4 |
-| GraphQL para histórico (todos os atendimentos ou só os futuros) | `historicoPaciente` e `minhasConsultas` com `periodo: TODAS \| FUTURAS \| PASSADAS` | [F5](specs/005-historico-graphql/spec.md) | 4 |
+| GraphQL para histórico (todos os atendimentos ou só os futuros) | `patientHistory` e `myAppointments` com `period: ALL \| UPCOMING \| PAST` | [F5](specs/005-historico-graphql/spec.md) | 4 |
 | Separação em mais de um serviço | Agendamento, notificações e histórico, cada um com banco próprio e sem chamada síncrona entre eles | todas | 1 a 4 |
 | Assíncrono com RabbitMQ ou Kafka | Kafka para o histórico (ordem por consulta, tópico reconstruível) e RabbitMQ para as notificações (fila, retry, DLQ), com caixa de saída por canal | [F2](specs/002-agendar-consulta/spec.md), [F4](specs/004-notificacao/spec.md) | 2 e 3 |
 | Documentação, collection Postman, repositório aberto | README, Swagger UI, GraphiQL, collection versionada, documento de arquitetura por serviço | [F6](specs/006-operabilidade/spec.md) | 6 |
@@ -48,26 +48,26 @@ broker cair, o outro canal segue normalmente.
 
 ```text
                          ┌───────────────────────────────┐
-  Basic → JWT, comandos  │ agendamento-service :8081     │── db-agendamento (PostgreSQL :5433)
- ──────────────────────► │ Arquitetura Limpa · REST      │   evento_publicado + evento_entrega
+  Basic → JWT, comandos  │ scheduling-service :8081      │── db-scheduling (PostgreSQL :5433)
+ ──────────────────────► │ Arquitetura Limpa · REST      │   published_event + event_delivery
                          └──────────────┬────────────────┘
                                         │ caixa de saída, uma entrega por canal
                        ┌────────────────┴─────────────────┐
                        ▼                                  ▼
-       Kafka hospital.consultas.eventos       RabbitMQ hospital.consultas
-       compactado · chave consultaId          topic · consulta.*
+       Kafka hospital.appointments.events       RabbitMQ hospital.appointments
+       compactado · chave appointmentId          topic · appointment.*
                        │                                  │
                        ▼                                  ▼
-          ┌──────────────────────────┐    ┌──────────────────────────┐
-          │ historico-service :8083  │    │ notificacao-service :8082│
-          │ camadas · GraphQL        │    │ camadas · sem API        │
-          └───────┬──────────────────┘    └───────┬──────────────────┘
+          ┌──────────────────────────┐    ┌────────────────────────────┐
+          │ history-service :8083    │    │ notification-service :8082 │
+          │ camadas · GraphQL        │    │ camadas · sem API          │
+          └───────┬──────────────────┘    └───────┬────────────────────┘
                   │          ▲                    │
-   db-historico (PostgreSQL :5435)     db-notificacao (MongoDB :27017) · Mailpit :8025
+   db-history (PostgreSQL :5435)     db-notification (MongoDB :27017) · Mailpit :8025
                              │
                   JWT, queries GraphQL
 
-   Mensagens mortas: hospital.consultas.eventos.DLT (Kafka) · notificacao.consultas.dlq (RabbitMQ)
+   Mensagens mortas: hospital.appointments.events.DLT (Kafka) · notification.appointments.dlq (RabbitMQ)
 ```
 
 A arquitetura interna de cada serviço — camadas, fluxo de uma requisição, padrões, regras
@@ -136,9 +136,9 @@ esperadas está no [quickstart da F1](specs/001-autenticacao/quickstart.md).
 
 | Componente | Porta | Endereço |
 | --- | --- | --- |
-| agendamento-service | 8081 | http://localhost:8081/actuator/health |
-| notificacao-service | 8082 | http://localhost:8082/actuator/health |
-| historico-service | 8083 | http://localhost:8083/actuator/health |
+| scheduling-service | 8081 | http://localhost:8081/actuator/health |
+| notification-service | 8082 | http://localhost:8082/actuator/health |
+| history-service | 8083 | http://localhost:8083/actuator/health |
 | Kafka (cliente) | 9092 | — |
 | Kafka (interface) | 8090 | http://localhost:8090 |
 | RabbitMQ (painel) | 15672 | http://localhost:15672 (guest / guest) |
@@ -168,9 +168,9 @@ demonstração, sem uso fora do ambiente local
 
 | Usuário | Perfil | Senha | Cadastro vinculado |
 | --- | --- | --- | --- |
-| `dr.house` | MEDICO | `Senha@Medico1` | Gregory House, Clínica médica |
-| `enf.ana` | ENFERMEIRO | `Senha@Enfermeira1` | Ana Lima |
-| `paciente.maria` | PACIENTE | `Senha@Paciente1` | Maria Souza (`pacienteId` `a1000000-0000-4000-8000-000000000001`) |
+| `dr.house` | DOCTOR | `Senha@Medico1` | Gregory House, Clínica médica |
+| `enf.ana` | NURSE | `Senha@Enfermeira1` | Ana Lima |
+| `paciente.maria` | PATIENT | `Senha@Paciente1` | Maria Souza (`patientId` `a1000000-0000-4000-8000-000000000001`) |
 
 ### Obter um token
 
@@ -181,13 +181,13 @@ curl.exe -s -X POST -u dr.house:Senha@Medico1 http://localhost:8081/api/v1/auth/
 Resposta `200`, com `Cache-Control: no-store`:
 
 ```json
-{ "token": "eyJhbGciOiJSUzI1NiJ9…", "tipo": "Bearer", "expiraEm": "2026-12-19T15:00:00Z" }
+{ "token": "eyJhbGciOiJSUzI1NiJ9…", "type": "Bearer", "expiresAt": "2026-12-19T15:00:00Z" }
 ```
 
 O token vale 1 hora e declara `sub` (login), `uid` (o usuário), `roles` (o perfil) e, só para o
-PACIENTE, `pacienteId`. Use-o como `Authorization: Bearer <token>` no agendamento e no histórico.
+PATIENT, `patientId`. Use-o como `Authorization: Bearer <token>` no agendamento e no histórico.
 Senha errada e usuário inexistente recebem a mesma resposta: `401` em `ProblemDetail`, com
-`WWW-Authenticate: Basic realm="agendamento"`.
+`WWW-Authenticate: Basic realm="scheduling"`.
 
 ## 5. Endpoints
 
@@ -196,11 +196,11 @@ Senha errada e usuário inexistente recebem a mesma resposta: `401` em `ProblemD
 | Método e rota | Operação | Perfis |
 | --- | --- | --- |
 | `POST /api/v1/auth/token` (HTTP Basic) | obter token | todos |
-| `POST /api/v1/consultas` | agendar | MEDICO, ENFERMEIRO |
-| `GET /api/v1/consultas/{id}` | ler uma consulta e a sua versão | MEDICO, ENFERMEIRO |
-| `PATCH /api/v1/consultas/{id}` | remarcar ou trocar o médico | MEDICO, ENFERMEIRO |
-| `POST /api/v1/consultas/{id}/cancelamento` | cancelar | MEDICO, ENFERMEIRO |
-| `POST /api/v1/consultas/{id}/atendimento` | registrar atendimento | MEDICO |
+| `POST /api/v1/appointments` | agendar | DOCTOR, NURSE |
+| `GET /api/v1/appointments/{id}` | ler uma consulta e a sua versão | DOCTOR, NURSE |
+| `PATCH /api/v1/appointments/{id}` | remarcar ou trocar o médico | DOCTOR, NURSE |
+| `POST /api/v1/appointments/{id}/cancelamento` | cancelar | DOCTOR, NURSE |
+| `POST /api/v1/appointments/{id}/atendimento` | registrar atendimento | DOCTOR |
 
 Edições exigem `If-Match` com a versão (`ETag`) da consulta: versão desatualizada → 412,
 cabeçalho ausente → 428. Erros em `ProblemDetail` (RFC 9457). Documentação interativa no Swagger
@@ -210,14 +210,14 @@ UI, só no perfil `local`: http://localhost:8081/swagger-ui.html.
 
 ```graphql
 query {
-  historicoPaciente(pacienteId: "3a7e…", periodo: FUTURAS, pagina: 0, tamanho: 20) {
-    total temProxima
-    itens { consultaId dataHora status medico { nome especialidade } motivo observacoes }
+  patientHistory(patientId: "3a7e…", period: UPCOMING, page: 0, size: 20) {
+    total hasNext
+    items { appointmentId scheduledAt status doctor { name specialty } reason notes }
   }
 }
 ```
 
-`minhasConsultas(periodo)` é a consulta do PACIENTE, que usa a identificação de paciente do token.
+`myAppointments(period)` é a consulta do PATIENT, que usa a identificação de paciente do token.
 O histórico não tem mutations: ele é alimentado pelos anúncios, com consistência eventual.
 
 Os contratos completos — token, REST, GraphQL e eventos — estão no
@@ -234,10 +234,10 @@ O mesmo anúncio sai por dois canais ([ADR-006](docs/adr/ADR-006-kafka-no-histor
 
 | Item | Kafka — histórico | RabbitMQ — notificações |
 | --- | --- | --- |
-| Destino | tópico `hospital.consultas.eventos`, compactado | exchange `hospital.consultas` (topic) |
-| Chave / roteamento | `consultaId` | `consulta.agendada`, `consulta.reagendada`, `consulta.cancelada`, `consulta.realizada` |
-| Consumidor | grupo `historico-service` | fila `notificacao.consultas` |
-| Mensagens mortas | `hospital.consultas.eventos.DLT` | `notificacao.consultas.dlq` |
+| Destino | tópico `hospital.appointments.events`, compactado | exchange `hospital.appointments` (topic) |
+| Chave / roteamento | `appointmentId` | `appointment.scheduled`, `appointment.rescheduled`, `appointment.cancelled`, `appointment.completed` |
+| Consumidor | grupo `history-service` | fila `notification.appointments` |
+| Mensagens mortas | `hospital.appointments.events.DLT` | `notification.appointments.dlq` |
 | Onde ver | http://localhost:8090 | http://localhost:15672 |
 
 Por que dois brokers: o histórico é uma projeção que precisa de ordem por consulta e de poder ser
@@ -259,6 +259,7 @@ Dezessete registros em [`docs/adr/`](docs/adr/README.md), cada um com as aulas e
 | [ADR-011](docs/adr/ADR-011-interpretacao-das-permissoes.md) | Interpretação das permissões do enunciado |
 | [ADR-016](docs/adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md) | Toda sprint fecha com testes de unidade, de arquitetura e de integração para cada situação, nova e anterior |
 | [ADR-017](docs/adr/ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md) | Toda sprint fecha com a collection do Postman em dia e um print de cada resposta |
+| [ADR-018](docs/adr/ADR-018-codigo-em-ingles.md) | Todo nome de código em inglês (pacotes, classes, tabelas, propriedades, campos e rotas do contrato, serviços); comentários, mensagens e documentação em português |
 
 ### Interpretação das permissões (importante para a avaliação)
 
@@ -267,11 +268,11 @@ registrar consultas e acessar o histórico". Este projeto adota a leitura do
 [ADR-011](docs/adr/ADR-011-interpretacao-das-permissoes.md):
 
 - **Editar o histórico** = registrar o atendimento (observações clínicas e marcação de
-  REALIZADA). **Exclusivo do MÉDICO.** Acontece no agendamento, dono das escritas, e chega ao
-  histórico pelo anúncio `consulta.realizada`.
+  COMPLETED). **Exclusivo do MÉDICO.** Acontece no agendamento, dono das escritas, e chega ao
+  histórico pelo anúncio `appointment.completed`.
 - **Registrar e modificar consultas** = agendar, remarcar, trocar o médico e cancelar. **MÉDICO e
-  ENFERMEIRO.**
-- **PACIENTE** só visualiza, no histórico, as consultas da identificação de paciente do seu
+  NURSE.**
+- **PATIENT** só visualiza, no histórico, as consultas da identificação de paciente do seu
   token — nunca de argumento enviado pelo cliente.
 
 **Sobre o estilo das APIs.** O enunciado agrupa o serviço de agendamento sob a seção de GraphQL.
@@ -293,7 +294,7 @@ em `src/test`.
 
 **Rastreabilidade** (Princípio II): cada critério de aceite tem ao menos um teste com o código do
 critério no nome, no formato `F<n>_CA<m>_descricaoCurta` — por exemplo
-`F3_CA6_enfermeiroNaoRegistraAtendimento`. Além dos critérios, cada situação possível de cada
+`F3_CA6_nurseCannotRecordEncounter`. Além dos critérios, cada situação possível de cada
 endpoint tem teste
 ([ADR-016](docs/adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)); a matriz da
 Sprint 1 está no [relatório](docs/sprints/sprint-1-relatorio.md#82-matriz-de-situações).
@@ -302,11 +303,11 @@ Sprint 1 está no [relatório](docs/sprints/sprint-1-relatorio.md#82-matriz-de-s
 
 A pasta [`postman/`](postman/README.md) tem a collection e o ambiente para importar no Postman,
 com uma requisição por situação de cada endpoint disponível, as verificações automáticas de cada
-uma e um [print de cada resposta](postman/prints/indice.md). Para rodar tudo pelo Newman, com o
+uma e um [print de cada resposta](postman/prints/index.md). Para rodar tudo pelo Newman, com o
 compose de pé:
 
 ```powershell
-sh postman/ferramentas/executar.sh
+sh postman/tools/run.sh
 ```
 
 O relatório do OWASP ZAP baseline entra na Sprint 6.
@@ -332,9 +333,9 @@ A Sprint 1 não pediu ADR novo: as decisões dela detalham o ADR-002, o ADR-007 
 ```text
 hospital-tech-challenge/
 ├── pom.xml                           # pom pai com os três módulos
-├── agendamento-service/              # Arquitetura Limpa: domain, application, adapter, infrastructure
-├── historico-service/                # camadas: controller, service, repository, entity...
-├── notificacao-service/              # camadas: messaging, scheduler, service, repository, mail...
+├── scheduling-service/              # Arquitetura Limpa: domain, application, adapter, infrastructure
+├── history-service/                # camadas: controller, service, repository, entity...
+├── notification-service/              # camadas: messaging, scheduler, service, repository, mail...
 ├── Dockerfile                        # um alvo por serviço
 ├── docker-compose.yml                # serviços e infraestrutura (perfil local)
 ├── certs/                            # par RSA gerado na máquina; fora do Git
@@ -343,7 +344,7 @@ hospital-tech-challenge/
 ├── specs/                            # F1 a F6: spec.md + checklists; F1 com plano, tarefas e quickstart
 └── docs/
     ├── roadmap.md                    # plano, contratos e sprints
-    ├── adr/                          # ADR-001 a ADR-017
+    ├── adr/                          # ADR-001 a ADR-018
     ├── DAS/                          # documento de arquitetura: sistema e cada serviço
     ├── c4/                           # diagramas C4 (draw.io), níveis 1 a 3
     ├── arquitetura/                  # um documento por serviço

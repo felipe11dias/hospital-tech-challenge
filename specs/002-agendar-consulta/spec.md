@@ -6,7 +6,7 @@
 
 **Status**: Aprovada para planejamento (`/speckit-plan`)
 
-**Serviço**: `agendamento-service` — o único que cria consultas (ADR-001). Exposto por REST
+**Serviço**: `scheduling-service` — o único que cria consultas (ADR-001). Exposto por REST
 (ADR-005), construído em Arquitetura Limpa (ADR-002).
 
 **Input**: User description: "Médicos e enfermeiros registram novas consultas informando

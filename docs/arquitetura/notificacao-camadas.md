@@ -38,14 +38,14 @@ Spec: [F4](../../specs/004-notificacao/spec.md) · Modelo: [`db/notificacao-mong
 ## 3. Como o serviço implementa
 
 ```text
-br.com.fiap.hospital.notificacao
-├── messaging    ConsultaAnuncioListener (@RabbitListener) — delega ao service
-├── scheduler    LembreteScheduler (@Scheduled, 1 min) — delega ao service
-├── service      NotificacaoService (anúncio → notificações), EnvioService (reserva e envia)
-├── repository   NotificacaoRepository, EventoProcessadoRepository (Spring Data MongoDB)
-├── document     Notificacao, EventoProcessado (@Document)
+br.com.fiap.hospital.notification
+├── messaging    AppointmentAnnouncementListener (@RabbitListener) — delega ao service
+├── scheduler    ReminderScheduler (@Scheduled, 1 min) — delega ao service
+├── service      NotificationService (anúncio → notificações), DispatchService (reserva e envia)
+├── repository   NotificationRepository, ProcessedEventRepository (Spring Data MongoDB)
+├── document     Notification, ProcessedEvent (@Document)
 ├── mail         EmailSender (JavaMailSender + Resilience4j) e o texto de cada tipo
-├── dto          ConsultaAnuncio (contrato duplicado, Princípio IV)
+├── dto          AppointmentAnnouncement (contrato duplicado, Princípio IV)
 ├── migration    changelogs Mongock: $jsonSchema, índices, TTL
 └── config       RabbitConfig (fila, binding, DLQ, retry), MongoConfig
 ```
@@ -53,25 +53,25 @@ br.com.fiap.hospital.notificacao
 ### Fluxo: anúncio recebido
 
 ```text
-notificacao.consultas → ConsultaAnuncioListener
-  → NotificacaoService.processar(anuncio)
-      evento_processado já tem o eventId → ignora (F4 FR-008)
-      AGENDADA/REAGENDADA → grava CONFIRMACAO/ALTERACAO e upsert do LEMBRETE_24H (F4 FR-002, FR-003)
-      CANCELADA → cancela o lembrete, grava CANCELAMENTO (F4 FR-005)
-      REALIZADA → só marca processado (F4 FR-014)
-      grava evento_processado
-  → EnvioService.enviarPendentesDaConsulta()      aviso imediato, com as garantias do lembrete
-  falha após 3 tentativas → notificacao.consultas.dlq (F4 FR-009, FR-010)
+notification.appointments → AppointmentAnnouncementListener
+  → NotificationService.process(announcement)
+      processed_event já tem o eventId → ignora (F4 FR-008)
+      AGENDADA/REAGENDADA → grava CONFIRMACAO/ALTERACAO e upsert do REMINDER_24H (F4 FR-002, FR-003)
+      CANCELLED → cancela o lembrete, grava CANCELLATION (F4 FR-005)
+      COMPLETED → só marca processado (F4 FR-014)
+      grava processed_event
+  → DispatchService.sendPendingForAppointment()      aviso imediato, com as garantias do lembrete
+  falha após 3 tentativas → notification.appointments.dlq (F4 FR-009, FR-010)
 ```
 
 ### Fluxo: lembrete vencido
 
 ```text
-LembreteScheduler (a cada minuto)
-  → EnvioService.enviarVencidos()
-      findOneAndUpdate PENDENTE → ENVIANDO   reserva atômica (F4 FR-007)
-      EmailSender.enviar                     Resilience4j; SMTP fora → volta a PENDENTE com motivo (F4 FR-012)
-      ENVIADA
+ReminderScheduler (a cada minuto)
+  → DispatchService.sendDue()
+      findOneAndUpdate PENDING → SENDING   reserva atômica (F4 FR-007)
+      EmailSender.send                     Resilience4j; SMTP fora → volta a PENDING com motivo (F4 FR-012)
+      SENT
 ```
 
 ## 4. Padrões adotados e por quê
@@ -79,11 +79,11 @@ LembreteScheduler (a cada minuto)
 | Padrão | Onde | Problema que resolve |
 | --- | --- | --- |
 | Camadas | todos os pacotes | Garantias moram no banco e no broker, não em invariantes |
-| Receptor idempotente | `evento_processado` com `_id` = `eventId` | Entrega repetida não repete e-mail |
+| Receptor idempotente | `processed_event` com `_id` = `eventId` | Entrega repetida não repete e-mail |
 | Reserva atômica | `findOneAndUpdate` | Dois ciclos não enviam a mesma notificação |
 | Canal de mensagens mortas | DLX + DLQ | Mensagem venenosa não trava a fila |
 | Circuit breaker e retry | `mail` | SMTP fora não derruba o serviço |
-| Gravar antes de enviar | `NotificacaoService` → `EnvioService` | O aviso imediato tem reenvio e motivo de falha |
+| Gravar antes de enviar | `NotificationService` → `DispatchService` | O aviso imediato tem reenvio e motivo de falha |
 
 ## 5. Desvios conscientes
 
@@ -101,5 +101,5 @@ LembreteScheduler (a cada minuto)
   multi-documento neste serviço); AMQP só em `messaging` e `config`; e-mail e Resilience4j só em
   `mail`; Mongock só em `migration`; `@Scheduled` só em `scheduler`; sem ciclos entre pacotes.
 - Testcontainers RabbitMQ e MongoDB com Awaitility: consumo, duplicado ignorado, malformado na
-  DLQ, paciente sem e-mail em `SEM_DESTINATARIO`, lembrete enviado uma vez.
-- Teste de unidade do cálculo de `enviarEm` (24 h antes, ou agora se faltar menos).
+  DLQ, paciente sem e-mail em `NO_RECIPIENT`, lembrete enviado uma vez.
+- Teste de unidade do cálculo de `sendAt` (24 h antes, ou agora se faltar menos).

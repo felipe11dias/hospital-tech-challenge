@@ -58,32 +58,32 @@ Kafka com chave, ordem por partição, p. 5) e [Aula 5](../referencias/aulas/fas
 ## 3. Como o serviço implementa
 
 ```text
-br.com.fiap.hospital.agendamento
+br.com.fiap.hospital.scheduling
 ├── domain           só JDK
-│   ├── entity/consulta   Consulta, StatusConsulta, Atendimento
-│   ├── entity/pessoa     Paciente, Medico, Enfermeiro
-│   ├── entity/usuario    Usuario, Perfil
-│   ├── vo                Cpf, Crm, Coren, Email, Motivo (records)
-│   └── exception         RegraDeNegocio, RecursoNaoEncontrado, ConflitoDeAgenda, ConflitoDeVersao
+│   ├── entity/appointment Appointment, AppointmentStatus, Encounter
+│   ├── entity/person     Patient, Doctor, Nurse
+│   ├── entity/user       User, Role
+│   ├── vo                Cpf, Crm, Coren, Email, Reason (records)
+│   └── exception         BusinessRule, ResourceNotFound, ScheduleConflict, VersionConflict
 ├── application      só domain
-│   ├── usecase/consulta  Agendar, Buscar, Remarcar, Cancelar, RegistrarAtendimento
-│   ├── usecase/auth      CarregarCredencial, EmitirToken
-│   ├── policy/consulta   AgendaLivrePolicy (RN2)
-│   ├── gateway           IConsultaGateway, IPacienteGateway, IMedicoGateway, IUsuarioGateway,
-│   │                     IAnuncioGateway, ITokenGateway, IUnitOfWork, IPasswordEncoder
+│   ├── usecase/appointment Schedule, Find, Reschedule, Cancel, RecordEncounter
+│   ├── usecase/auth      LoadCredential, IssueToken
+│   ├── policy/appointment ScheduleAvailabilityPolicy (RN2)
+│   ├── gateway           IAppointmentGateway, IPatientGateway, IDoctorGateway, IUserGateway,
+│   │                     IAnnouncementGateway, ITokenGateway, IUnitOfWork, IPasswordEncoder
 │   └── dto               entradas dos casos de uso
 ├── adapter          application + domain
-│   ├── controller        ConsultaController, AuthController
+│   ├── controller        AppointmentController, AuthController
 │   ├── gateway           implementações das portas (entidade ↔ *Data)
 │   ├── datasource        I*DataSource + records *Data
-│   ├── service           ITokenEncoder, IAnuncioPublisher
-│   └── presenter         ConsultaPresenter → *View
+│   ├── service           ITokenEncoder, IAnnouncementPublisher
+│   └── presenter         AppointmentPresenter → *View
 └── infrastructure   o único pacote com Spring
     ├── main              CompositionConfig
     ├── api/rest/spring   *RestController, request/response, ProblemDetail, security, springdoc
     ├── persistence/jpa   *JpaEntity, *DataSourceJpa, TransactionalUnitOfWork
-    ├── messaging/rabbitmq RabbitConfig, AnuncioPublisherRabbit, varredura do canal RABBITMQ
-    ├── messaging/kafka   KafkaConfig, AnuncioPublisherKafka (chave consultaId), varredura do canal KAFKA
+    ├── messaging/rabbitmq RabbitConfig, AnnouncementPublisherRabbit, varredura do canal RABBITMQ
+    ├── messaging/kafka   KafkaConfig, AnnouncementPublisherKafka (chave appointmentId), varredura do canal KAFKA
     ├── token/jwt         JwtTokenEncoder (Nimbus, RS256)
     └── crypto            PasswordEncoderConfig (BCrypt de custo 10, usado pela cadeia Basic)
 ```
@@ -91,17 +91,17 @@ br.com.fiap.hospital.agendamento
 ### Fluxo: agendar
 
 ```text
-POST /api/v1/consultas
-  ConsultaRestController           infra: @PreAuthorize, validação sintática, If-Match/ETag
-    → ConsultaController.agendar   adapter: monta gateways e caso de uso
+POST /api/v1/appointments
+  AppointmentRestController           infra: @PreAuthorize, validação sintática, If-Match/ETag
+    → AppointmentController.schedule   adapter: monta gateways e caso de uso
       → IUnitOfWork.execute(...)
-          AgendarConsultaUseCase.run(dto)
-            Consulta.agendar(...)          domain: data futura, motivo ≤ 500
-            AgendaLivrePolicy              application: RN2 pela porta
-            consultaGateway.salvar(...)
-            anuncioGateway.registrar(...)  evento + uma entrega por canal, mesma transação (ADR-009, ADR-006)
-      ← após o commit: IAnuncioPublisher.publicarPendentes()   Kafka e RabbitMQ, cada um no seu canal
-    → ConsultaPresenter → ConsultaResponse   201 + Location + ETag
+          ScheduleAppointmentUseCase.run(dto)
+            Appointment.schedule(...)          domain: data futura, motivo ≤ 500
+            ScheduleAvailabilityPolicy              application: RN2 pela porta
+            appointmentGateway.save(...)
+            announcementGateway.register(...)  evento + uma entrega por canal, mesma transação (ADR-009, ADR-006)
+      ← após o commit: IAnnouncementPublisher.publishPending()   Kafka e RabbitMQ, cada um no seu canal
+    → AppointmentPresenter → AppointmentResponse   201 + Location + ETag
 ```
 
 ### Fluxo: obter token
@@ -109,19 +109,19 @@ POST /api/v1/consultas
 ```text
 POST /api/v1/auth/token  (HTTP Basic)
   cadeia de filtros Basic → UserDetailsService (infra)
-    → ICredencialReader → AuthController.credencialDe → CarregarCredencialUseCase
-  AuthRestController → AuthController.emitir → EmitirTokenUseCase
-    → ITokenGateway → TokenGateway (Usuario → claims) → ITokenEncoder → JwtTokenEncoder
+    → ICredentialReader → AuthController.credentialOf → LoadCredentialUseCase
+  AuthRestController → AuthController.issue → IssueTokenUseCase
+    → ITokenGateway → TokenGateway (User → claims) → ITokenEncoder → JwtTokenEncoder
 ```
 
 ### Onde mora cada regra das specs
 
 | Regra | Camada | Classe |
 | --- | --- | --- |
-| Data futura (F2 RN1), motivo ≤ 500, transições (F3 FR-013), observação obrigatória | domain | `Consulta`, `Atendimento` |
-| Agenda livre (F2 RN2) | application | `AgendaLivrePolicy` + índice único parcial no banco |
-| Anúncio na mesma transação (F2 FR-010) | application + infra | `IAnuncioGateway`, `IUnitOfWork` |
-| Versão divergente (F3 FR-009) e ausente (F3 FR-015) | infra + domain | `If-Match` → `ConflitoDeVersaoException` |
+| Data futura (F2 RN1), motivo ≤ 500, transições (F3 FR-013), observação obrigatória | domain | `Appointment`, `Atendimento` |
+| Agenda livre (F2 RN2) | application | `ScheduleAvailabilityPolicy` + índice único parcial no banco |
+| Anúncio na mesma transação (F2 FR-010) | application + infra | `IAnnouncementGateway`, `IUnitOfWork` |
+| Versão divergente (F3 FR-009) e ausente (F3 FR-015) | infra + domain | `If-Match` → `VersionConflictException` |
 | Perfil por operação (F1 FR-008) | infra | `@PreAuthorize` nos `*RestController` |
 | Autoria por referência (F2 FR-012, F3 FR-014) | application | o caso de uso recebe o `uid` do token como dado |
 
@@ -134,8 +134,8 @@ POST /api/v1/auth/token  (HTTP Basic)
 | Unidade de trabalho | `IUnitOfWork` | Transação sem `@Transactional` no núcleo |
 | Presenter | `adapter/presenter` | O formato de saída não vaza para o caso de uso |
 | Raiz de composição | `CompositionConfig` | Um único ponto conhece todas as implementações |
-| Caixa de saída por canal | `evento_publicado` + `evento_entrega` + uma varredura por canal | Anúncio nunca perdido, nunca de fato não gravado, e um broker fora do ar não segura o outro ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md)) |
-| Controle otimista | `versao` + `ETag`/`If-Match` | Edição concorrente não sobrescreve em silêncio |
+| Caixa de saída por canal | `published_event` + `event_delivery` + uma varredura por canal | Anúncio nunca perdido, nunca de fato não gravado, e um broker fora do ar não segura o outro ([ADR-006](../adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md)) |
+| Controle otimista | `version` + `ETag`/`If-Match` | Edição concorrente não sobrescreve em silêncio |
 
 ## 5. Desvios conscientes
 
@@ -145,13 +145,13 @@ POST /api/v1/auth/token  (HTTP Basic)
   chamada fica fora do caso de uso para que ele não dependa de "depois do commit", que é detalhe
   da infraestrutura.
 - **Sem recuperação de senha nem e-mail** neste serviço — o e-mail é responsabilidade do
-  `notificacao-service`, por anúncio.
+  `notification-service`, por anúncio.
 - **Nomes em português** no domínio (constituição), em vez do inglês da referência.
 
 ## 6. Como o build verifica
 
 As regras abaixo já rodam em `mvn verify` (30 no total: 15 em cada classe), em
-`agendamento-service/src/test/java/br/com/fiap/hospital/agendamento/architecture`. Usam
+`scheduling-service/src/test/java/br/com/fiap/hospital/scheduling/architecture`. Usam
 `allowEmptyShould(true)` para valer desde o pacote vazio, como na referência da Fase 2.
 
 - `ArchitectureTest` — `onionArchitecture()`: `domain` não depende de nada do projeto;
@@ -160,8 +160,8 @@ As regras abaixo já rodam em `mvn verify` (30 no total: 15 em cada classe), em
 - `InfrastructureModulesTest` — sem ciclos entre pacotes; cada biblioteca só no seu módulo;
   sufixos `UseCase`, `Gateway`, `JpaEntity`, `RestController`; nenhum `@Component` em `adapter`;
   `@PreAuthorize` só em `*RestController` e `UserDetailsService` só na segurança da API (F1).
-- A matriz de permissões já é provada como regra, antes dos endpoints: `PermissoesTest` chama um
-  alvo anotado com as constantes de `Permissoes` com cada perfil (F1 CA11 a CA13).
+- A matriz de permissões já é provada como regra, antes dos endpoints: `PermissionsTest` chama um
+  alvo anotado com as constantes de `Permissions` com cada perfil (F1 CA11 a CA13).
 - Testes de unidade de entidades e casos de uso com JUnit, Mockito e AssertJ, sem contexto Spring.
 - MockMvc com `jwt()` para a matriz de permissões e os códigos HTTP; Testcontainers PostgreSQL, Kafka e
   RabbitMQ para persistência e caixa de saída.

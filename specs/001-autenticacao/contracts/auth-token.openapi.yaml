@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: agendamento-service — troca de credenciais por token (F1)
+  title: scheduling-service — troca de credenciais por token (F1)
   version: 1.0.0
   description: >
     Única operação da F1 no agendamento. HTTP Basic só aqui (ADR-007); as demais operações dos
@@ -10,7 +10,7 @@ servers:
 paths:
   /api/v1/auth/token:
     post:
-      operationId: obterToken
+      operationId: issueToken
       summary: Troca usuário e senha (HTTP Basic) por um JWT RS256 válido por 1 hora
       tags: [Autenticação]
       security:
@@ -26,8 +26,8 @@ paths:
               schema: { $ref: "#/components/schemas/TokenResponse" }
               example:
                 token: eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJkci5ob3VzZSJ9.assinatura
-                tipo: Bearer
-                expiraEm: "2026-12-19T15:00:00Z"
+                type: Bearer
+                expiresAt: "2026-12-19T15:00:00Z"
         "401":
           description: >
             Resposta única (FR-009, CA3, CA4) para senha errada, usuário inexistente, cabeçalho
@@ -35,25 +35,25 @@ paths:
             quatro casos.
           headers:
             WWW-Authenticate:
-              schema: { type: string, const: 'Basic realm="agendamento"' }
+              schema: { type: string, const: 'Basic realm="scheduling"' }
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
               example:
-                type: https://hospital.example/problemas/credenciais-invalidas
+                type: https://hospital.example/problems/invalid-credentials
                 title: Credenciais inválidas
                 status: 401
                 detail: Usuário ou senha inválidos.
                 instance: /api/v1/auth/token
         "500":
           description: >
-            Usuário PACIENTE sem cadastro de paciente vinculado (edge case da spec, research R5).
+            Usuário PATIENT sem cadastro de paciente vinculado (edge case da spec, research R5).
             Defeito de dado do servidor; o corpo não traz detalhe interno.
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
               example:
-                type: https://hospital.example/problemas/dados-inconsistentes
+                type: https://hospital.example/problems/inconsistent-data
                 title: Dados inconsistentes
                 status: 500
                 detail: O cadastro deste usuário está incompleto. Procure o administrador.
@@ -70,15 +70,15 @@ components:
   schemas:
     TokenResponse:
       type: object
-      required: [token, tipo, expiraEm]
+      required: [token, type, expiresAt]
       properties:
         token:
           type: string
           description: JWT RS256 (claims em jwt-claims.md)
-        tipo:
+        type:
           type: string
           const: Bearer
-        expiraEm:
+        expiresAt:
           type: string
           format: date-time
           description: Instante de expiração em UTC, igual ao claim exp

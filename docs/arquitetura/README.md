@@ -6,9 +6,9 @@ todos. O porquê de cada escolha está nos ADRs; aqui está o **como**, para que
 
 | Serviço | Arquitetura | Documento | Decisão | Referência de código |
 | --- | --- | --- | --- | --- |
-| `agendamento-service` | Arquitetura Limpa | [agendamento-arquitetura-limpa.md](agendamento-arquitetura-limpa.md) | [ADR-002](../adr/ADR-002-arquitetura-limpa-no-agendamento.md) | [`postech-fase2-restaurantes-app`](https://github.com/felipe11dias/postech-fase2-restaurantes-app) |
-| `historico-service` | Camadas, com GraphQL | [historico-camadas.md](historico-camadas.md) | [ADR-003](../adr/ADR-003-camadas-no-historico.md) | [`postech-restaurantes-app/fase-01/camadas`](https://github.com/felipe11dias/postech-restaurantes-app/tree/main/fase-01/camadas/restaurantes) |
-| `notificacao-service` | Camadas, sem API | [notificacao-camadas.md](notificacao-camadas.md) | [ADR-004](../adr/ADR-004-camadas-no-notificacoes.md) | idem |
+| `scheduling-service` | Arquitetura Limpa | [agendamento-arquitetura-limpa.md](agendamento-arquitetura-limpa.md) | [ADR-002](../adr/ADR-002-arquitetura-limpa-no-agendamento.md) | [`postech-fase2-restaurantes-app`](https://github.com/felipe11dias/postech-fase2-restaurantes-app) |
+| `history-service` | Camadas, com GraphQL | [historico-camadas.md](historico-camadas.md) | [ADR-003](../adr/ADR-003-camadas-no-historico.md) | [`postech-restaurantes-app/fase-01/camadas`](https://github.com/felipe11dias/postech-restaurantes-app/tree/main/fase-01/camadas/restaurantes) |
+| `notification-service` | Camadas, sem API | [notificacao-camadas.md](notificacao-camadas.md) | [ADR-004](../adr/ADR-004-camadas-no-notificacoes.md) | idem |
 
 O que liga os três — banco por serviço, eventos, token — está no [roadmap](../roadmap.md#arquitetura)
 e no [DAS do sistema distribuído](../DAS/DAS-sistema-distribuido.md). Cada serviço tem também o seu

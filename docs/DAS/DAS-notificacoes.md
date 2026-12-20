@@ -1,6 +1,6 @@
 # DAS — Serviço de notificações
 
-**DAS · Documento de Arquitetura de Software · `notificacao-service`**
+**DAS · Documento de Arquitetura de Software · `notification-service`**
 
 Como cada anúncio de consulta vira um aviso por e-mail ao paciente, enviado uma vez só, mesmo com
 mensagem repetida, servidor de e-mail fora do ar ou mais de uma instância do serviço.
@@ -9,7 +9,7 @@ mensagem repetida, servidor de e-mail fora do ar ou mais de uma instância do se
 |---|---|
 | **Autor** | Felipe Dias Mac Dowell |
 | **Versão** | 1.1 — situação ao fim da Sprint 1, 19/12/2026 |
-| **Sistema** | `notificacao-service`, um dos três serviços do [sistema hospitalar](DAS-sistema-distribuido.md) |
+| **Sistema** | `notification-service`, um dos três serviços do [sistema hospitalar](DAS-sistema-distribuido.md) |
 | **Escopo** | O consumo dos anúncios pelo RabbitMQ, a gravação das notificações no MongoDB, o envio imediato e o lembrete de 24 horas, o tratamento de falhas (retry, DLQ, circuit breaker) e o banco do serviço. A produção dos anúncios está no [DAS do agendamento](DAS-agendamento.md). |
 | **Situação** | Em construção — o serviço sobe no compose com o seu MongoDB (Sprint 1); consumo, coleções e envio na Sprint 3. |
 
@@ -27,8 +27,8 @@ Quando algo já existe mas vai ganhar uma parte nova, a situação mostra os doi
 |---|---|
 | Papel | Avisa o paciente: confirmação imediata e lembrete de 24 h; sem API de negócio ([ADR-004](../adr/ADR-004-camadas-no-notificacoes.md)). |
 | Arquitetura | Camadas: duas entradas (listener RabbitMQ e agendador de 1 min) → `service` → `repository` e `mail`. |
-| Garantias | Grava antes de enviar; `_id` derivado do anúncio (idempotência, [ADR-010](../adr/ADR-010-consumidores-idempotentes.md)); reserva atômica `ENVIANDO`; um lembrete pendente por consulta. |
-| Falhas | 3 tentativas por mensagem e depois DLQ; SMTP com timeout, retry e circuit breaker; `FALHA` depois de 3 tentativas de envio ([seção 2](#2-visão-arquitetural)). |
+| Garantias | Grava antes de enviar; `_id` derivado do anúncio (idempotência, [ADR-010](../adr/ADR-010-consumidores-idempotentes.md)); reserva atômica `SENDING`; um lembrete pendente por consulta. |
+| Falhas | 3 tentativas por mensagem e depois DLQ; SMTP com timeout, retry e circuit breaker; `FAILED` depois de 3 tentativas de envio ([seção 2](#2-visão-arquitetural)). |
 | Prova em build | 12 regras ArchUnit (`ArchitectureTest`). |
 | Em aberto | Volume de envios e limite do SMTP real: a definir com stakeholders. Compatibilidade do Mongock com o Spring Data da geração 4 (risco na [seção 7](#7-riscos-e-pontos-de-atenção)). |
 
@@ -74,11 +74,11 @@ mensagem, de novas tentativas que não bloqueiem as outras mensagens e de uma fi
 - Lembrete 24 horas antes da consulta (ou na hora, se faltar menos de 24 horas), um só por consulta.
 - Envio no máximo uma vez por notificação, com qualquer número de instâncias.
 - Idempotência por `eventId`, retry, DLQ e circuit breaker no envio.
-- Paciente sem e-mail registrado como `SEM_DESTINATARIO`, sem tratar como falha.
+- Paciente sem e-mail registrado como `NO_RECIPIENT`, sem tratar como falha.
 
 **Fora do escopo**
 
-- SMS, push ou qualquer canal além do e-mail (o campo `canal` existe, mas só vale `EMAIL`).
+- SMS, push ou qualquer canal além do e-mail (o campo `channel` existe, mas só vale `EMAIL`).
 - E-mail ao médico ou ao enfermeiro.
 - Aviso de consulta realizada: o anúncio é só marcado como processado ([F4 FR-014](../../specs/004-notificacao/spec.md)).
 - Consulta às notificações por API.
@@ -87,10 +87,10 @@ mensagem, de novas tentativas que não bloqueiem as outras mensagens e de uma fi
 
 | Anúncio | Notificações gravadas | E-mail imediato | Lembrete |
 |---|---|---|---|
-| `CONSULTA_AGENDADA` | `CONFIRMACAO` e `LEMBRETE_24H` | confirmação | criado, para 24 h antes |
-| `CONSULTA_REAGENDADA` | `ALTERACAO` e `LEMBRETE_24H` | alteração | o pendente é atualizado para a nova data |
-| `CONSULTA_CANCELADA` | `CANCELAMENTO` | cancelamento | o pendente vira `CANCELADA` |
-| `CONSULTA_REALIZADA` | nenhuma | nenhum | nenhum |
+| `APPOINTMENT_SCHEDULED` | `CONFIRMATION` e `REMINDER_24H` | confirmação | criado, para 24 h antes |
+| `APPOINTMENT_RESCHEDULED` | `CHANGE` e `REMINDER_24H` | alteração | o pendente é atualizado para a nova data |
+| `APPOINTMENT_CANCELLED` | `CANCELLATION` | cancelamento | o pendente vira `CANCELLED` |
+| `APPOINTMENT_COMPLETED` | nenhuma | nenhum | nenhum |
 
 ---
 
@@ -100,10 +100,10 @@ mensagem, de novas tentativas que não bloqueiem as outras mensagens e de uma fi
 
 ```mermaid
 flowchart LR
-  mq{{"RabbitMQ · exchange hospital.consultas<br/>fila notificacao.consultas (consulta.*)"}}
-  dlq{{"notificacao.consultas.dlq"}}
-  no["notificacao-service :8082"]
-  db[("db-notificacao · MongoDB :27017")]
+  mq{{"RabbitMQ · exchange hospital.appointments<br/>fila notification.appointments (appointment.*)"}}
+  dlq{{"notification.appointments.dlq"}}
+  no["notification-service :8082"]
+  db[("db-notification · MongoDB :27017")]
   smtp["SMTP · Mailpit :1025 / :8025"]
   pac([Paciente])
   mq -- "AMQP, ack manual" --> no
@@ -123,15 +123,15 @@ Detalhe dos pacotes, fluxos e regras ArchUnit: [`docs/arquitetura/notificacao-ca
 ```mermaid
 flowchart TB
   subgraph ENT["Entrada — messaging, scheduler"]
-    lis["ConsultaAnuncioListener<br/>@RabbitListener"]
-    sch["LembreteScheduler<br/>@Scheduled, 1 min"]
+    lis["AppointmentAnnouncementListener<br/>@RabbitListener"]
+    sch["ReminderScheduler<br/>@Scheduled, 1 min"]
   end
   subgraph SERV["Serviço — service"]
-    ns["NotificacaoService"]
-    es["EnvioService"]
+    ns["NotificationService"]
+    es["DispatchService"]
   end
   subgraph PERS["Persistência e saída — repository, document, mail"]
-    rep["NotificacaoRepository<br/>EventoProcessadoRepository"]
+    rep["NotificationRepository<br/>ProcessedEventRepository"]
     mail["EmailSender<br/>JavaMailSender + Resilience4j"]
   end
   lis --> ns
@@ -146,12 +146,12 @@ _Figura 2 — As entradas só falam com os serviços; só os serviços tocam o r
 
 | Componente | Camada | Papel | Situação |
 |---|---|---|---|
-| `ConsultaAnuncioListener` | entrada | Consome `notificacao.consultas`, ack manual; delega. | 🔵 planejado |
-| `LembreteScheduler` | entrada | A cada minuto, pede o envio dos vencidos. | 🔵 planejado |
-| `NotificacaoService` | serviço | Anúncio → notificações; ignora `eventId` repetido; grava antes de enviar. | 🔵 planejado |
-| `EnvioService` | serviço | Reserva atômica (`PENDENTE → ENVIANDO`) e envio; atualiza o estado. | 🔵 planejado |
-| `NotificacaoRepository`, `EventoProcessadoRepository` | persistência | Spring Data MongoDB. | 🔵 planejado |
-| `Notificacao`, `EventoProcessado` | persistência | `@Document`, validados por `$jsonSchema`. | 🔵 planejado |
+| `AppointmentAnnouncementListener` | entrada | Consome `notification.appointments`, ack manual; delega. | 🔵 planejado |
+| `ReminderScheduler` | entrada | A cada minuto, pede o envio dos vencidos. | 🔵 planejado |
+| `NotificationService` | serviço | Anúncio → notificações; ignora `eventId` repetido; grava antes de enviar. | 🔵 planejado |
+| `DispatchService` | serviço | Reserva atômica (`PENDING → SENDING`) e envio; atualiza o estado. | 🔵 planejado |
+| `NotificationRepository`, `ProcessedEventRepository` | persistência | Spring Data MongoDB. | 🔵 planejado |
+| `Notificacao`, `ProcessedEvent` | persistência | `@Document`, validados por `$jsonSchema`. | 🔵 planejado |
 | `EmailSender` | saída | `JavaMailSender` com retry e circuit breaker (Resilience4j); texto de cada tipo. | 🔵 planejado |
 | Changelogs Mongock | migração | Validadores, índices e TTL. | 🔵 planejado |
 | `RabbitConfig` | config | Exchange, fila, binding, DLX, DLQ e retry do listener, como `@Bean`. | 🔵 planejado |
@@ -161,28 +161,28 @@ _Figura 2 — As entradas só falam com os serviços; só os serviços tocam o r
 ```mermaid
 %%{init: {"sequence": {"actorMargin": 30, "width": 110}}}%%
 sequenceDiagram
-    participant MQ as RabbitMQ<br/>notificacao.consultas
-    participant L as ConsultaAnuncioListener
-    participant N as NotificacaoService
+    participant MQ as RabbitMQ<br/>notification.appointments
+    participant L as AppointmentAnnouncementListener
+    participant N as NotificationService
     participant DB as MongoDB
-    participant E as EnvioService
+    participant E as DispatchService
     participant SM as SMTP
 
     rect rgba(43, 108, 176, 0.12)
         Note over MQ,SM: PLANEJADO
-        MQ->>L: 1. anúncio consulta.agendada
+        MQ->>L: 1. anúncio appointment.scheduled
         L->>N: 2. processar(anuncio)
-        N->>DB: 3. evento_processado tem o eventId?
+        N->>DB: 3. processed_event tem o eventId?
         alt já processado
             N-->>L: ignora
         else novo
-            N->>DB: 4. grava CONFIRMACAO (_id = eventId:CONFIRMACAO)
-            N->>DB: 5. upsert do LEMBRETE_24H (enviarEm = 24 h antes)
-            N->>DB: 6. grava evento_processado
+            N->>DB: 4. grava CONFIRMATION (_id = eventId:CONFIRMATION)
+            N->>DB: 5. upsert do REMINDER_24H (sendAt = 24 h antes)
+            N->>DB: 6. grava processed_event
             N->>E: 7. envia os pendentes desta consulta
-            E->>DB: 8. reserva PENDENTE → ENVIANDO
+            E->>DB: 8. reserva PENDING → SENDING
             E->>SM: 9. e-mail de confirmação
-            E->>DB: 10. ENVIADA
+            E->>DB: 10. SENT
         end
         L->>MQ: 11. ack
         alt exceção no processamento
@@ -193,10 +193,10 @@ sequenceDiagram
 ```
 
 _Figura 3 — A confirmação é gravada antes de ser enviada: se o SMTP falhar no passo 9, ela fica
-`PENDENTE` com o motivo e a varredura do minuto tenta de novo ([F4 FR-002, FR-012](../../specs/004-notificacao/spec.md))._
+`PENDING` com o motivo e a varredura do minuto tenta de novo ([F4 FR-002, FR-012](../../specs/004-notificacao/spec.md))._
 
-- **Dupla proteção contra repetição.** `evento_processado` com `_id` = `eventId`, e o `_id` de cada
-  notificação = `eventId:tipo`. Mesmo que o passo 6 falhe depois do 4, a reentrega não duplica a
+- **Dupla proteção contra repetição.** `processed_event` com `_id` = `eventId`, e o `_id` de cada
+  notificação = `eventId:type`. Mesmo que o passo 6 falhe depois do 4, a reentrega não duplica a
   confirmação ([ADR-010](../adr/ADR-010-consumidores-idempotentes.md)).
 - **Falha no SMTP não é falha da mensagem.** O ack acontece mesmo que o e-mail não tenha saído: a
   notificação já está gravada e será reenviada pela varredura. Só erro de processamento (banco fora,
@@ -207,23 +207,23 @@ _Figura 3 — A confirmação é gravada antes de ser enviada: se o SMTP falhar 
 ```mermaid
 %%{init: {"sequence": {"actorMargin": 30, "width": 110}}}%%
 sequenceDiagram
-    participant S as LembreteScheduler
-    participant E as EnvioService
+    participant S as ReminderScheduler
+    participant E as DispatchService
     participant DB as MongoDB
     participant M as EmailSender
     participant SM as SMTP
 
     rect rgba(43, 108, 176, 0.12)
         Note over S,SM: PLANEJADO
-        S->>E: 1. a cada minuto: enviarVencidos()
+        S->>E: 1. a cada minuto: sendDue()
         loop enquanto houver vencido
-            E->>DB: 2. findOneAndUpdate {PENDENTE, enviarEm ≤ agora}<br/>→ ENVIANDO, tentativas + 1
+            E->>DB: 2. findOneAndUpdate {PENDING, sendAt ≤ agora}<br/>→ SENDING, tentativas + 1
             E->>M: 3. enviar
             M->>SM: 4. SMTP (retry, circuit breaker)
             alt enviado
-                E->>DB: 5. ENVIADA, enviadaEm
+                E->>DB: 5. SENT, sentAt
             else SMTP fora
-                E->>DB: volta a PENDENTE com motivoFalha
+                E->>DB: volta a PENDING com failureReason
             end
         end
     end
@@ -236,42 +236,42 @@ _Figura 4 — A reserva é atômica num documento só: duas instâncias nunca pe
 
 | Estado | Quando | Próximo |
 |---|---|---|
-| `PENDENTE` | Gravada a partir do anúncio, ou devolvida depois de uma falha de envio. | `ENVIANDO`, `CANCELADA` |
-| `ENVIANDO` | Reservada pela varredura ou pelo envio imediato. | `ENVIADA`, `PENDENTE`, `FALHA` |
-| `ENVIADA` | E-mail aceito pelo servidor SMTP. | — |
-| `CANCELADA` | Lembrete de consulta cancelada (só a partir de `PENDENTE`). | — |
-| `SEM_DESTINATARIO` | Paciente sem e-mail; não é falha e não é tentada de novo. | — |
-| `FALHA` | Esgotou as tentativas de envio. | — |
+| `PENDING` | Gravada a partir do anúncio, ou devolvida depois de uma falha de envio. | `SENDING`, `CANCELLED` |
+| `SENDING` | Reservada pela varredura ou pelo envio imediato. | `SENT`, `PENDING`, `FAILED` |
+| `SENT` | E-mail aceito pelo servidor SMTP. | — |
+| `CANCELLED` | Lembrete de consulta cancelada (só a partir de `PENDING`). | — |
+| `NO_RECIPIENT` | Paciente sem e-mail; não é falha e não é tentada de novo. | — |
+| `FAILED` | Esgotou as tentativas de envio. | — |
 
 O diagrama completo dos estados está em [`docs/db/notificacao-mongodb.md`](../db/notificacao-mongodb.md#estados).
 
 ### 2.6 Mecanismos de falha
 
 ```text
-fila principal (notificacao.consultas)
+fila principal (notification.appointments)
    │ falhou o processamento: 3 tentativas com espera crescente, no listener
    ▼
-rejeição sem reenfileirar ──► hospital.consultas.dlx ──► notificacao.consultas.dlq
+rejeição sem reenfileirar ──► hospital.appointments.dlx ──► notification.appointments.dlq
                                                           (fim: inspeção no painel)
 
 envio de e-mail (independente da mensagem)
    │ SMTP fora: retry curto (Resilience4j); circuito abre depois de falhas seguidas
    ▼
-notificação volta a PENDENTE com motivoFalha ──► a varredura do minuto tenta de novo
+notificação volta a PENDING com failureReason ──► a varredura do minuto tenta de novo
    │ tentativas esgotadas
    ▼
-FALHA
+FAILED
 ```
 
 | Mecanismo | O que resolve | Onde |
 |---|---|---|
 | Retry do listener | Falha passageira no processamento (MongoDB lento). | `RabbitConfig` |
-| DLQ | Mensagem malformada ou que sempre falha não trava a fila ([F4 SC-004](../../specs/004-notificacao/spec.md)). | `hospital.consultas.dlx`, `notificacao.consultas.dlq` |
+| DLQ | Mensagem malformada ou que sempre falha não trava a fila ([F4 SC-004](../../specs/004-notificacao/spec.md)). | `hospital.appointments.dlx`, `notification.appointments.dlq` |
 | Retry e circuit breaker no envio | SMTP fora não derruba o serviço nem martela o servidor. | `EmailSender` |
-| Estado `PENDENTE` com motivo | O e-mail é reenviado depois, sem depender da mensagem. | `EnvioService` |
+| Estado `PENDING` com motivo | O e-mail é reenviado depois, sem depender da mensagem. | `DispatchService` |
 | Fila durável | Serviço parado não perde anúncio ([F4 SC-003](../../specs/004-notificacao/spec.md)). | RabbitMQ |
 
-Uma notificação vai para `FALHA` depois de 3 tentativas de envio, como no
+Uma notificação vai para `FAILED` depois de 3 tentativas de envio, como no
 [modelo](../db/notificacao-mongodb.md#estados). Os parâmetros do Resilience4j e das tentativas estão
 fixados na [seção 6.3](#63-parâmetros-fixados).
 
@@ -283,12 +283,12 @@ O serviço só **consome**. O lado de quem produz está no [DAS do agendamento](
 
 | Item | Valor |
 |---|---|
-| Exchange | `hospital.consultas` (topic, durável) |
-| Fila | `notificacao.consultas`, durável, binding `consulta.*` |
-| Dead-letter | exchange `hospital.consultas.dlx` (direct) → fila `notificacao.consultas.dlq` |
+| Exchange | `hospital.appointments` (topic, durável) |
+| Fila | `notification.appointments`, durável, binding `appointment.*` |
+| Dead-letter | exchange `hospital.appointments.dlx` (direct) → fila `notification.appointments.dlq` |
 | Confirmação | ack manual, depois de gravar no MongoDB |
 | Tentativas | 3, com espera crescente; depois, rejeição sem reenfileirar |
-| Desserialização | JSON para o `ConsultaAnuncio` próprio do serviço (contrato duplicado) |
+| Desserialização | JSON para o `AppointmentAnnouncement` próprio do serviço (contrato duplicado) |
 | Quem cria | O próprio serviço declara exchange, fila, bindings, DLX e DLQ como `@Bean` |
 | Conexão | `rabbitmq:5672` no compose; painel em http://localhost:15672 |
 | Situação | 🟢 existe: broker · 🔵 planejado: topologia e listener |
@@ -318,23 +318,23 @@ O serviço só **consome**. O lado de quem produz está no [DAS do agendamento](
     não acessam `repository`; `document` não depende de outro pacote; sem `@Transactional`.
 - **Observabilidade**
   - Actuator com a saúde do MongoDB e do RabbitMQ; métricas de notificações por estado, do circuito
-    do SMTP e do consumo; logs com `consultaId` e `eventId`.
+    do SMTP e do consumo; logs com `appointmentId` e `eventId`.
 
 ---
 
 ## 5. Persistência
 
-MongoDB 8, banco `notificacao`, porta 27017 em local; migrações com Mongock. Por que MongoDB e não
+MongoDB 8, banco `notification`, porta 27017 em local; migrações com Mongock. Por que MongoDB e não
 PostgreSQL: documentos sem junção, idempotência na própria chave, reserva atômica num documento e TTL
 nativo ([ADR-015](../adr/ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md)). Modelo completo,
 validadores e migrações em [`docs/db/notificacao-mongodb.md`](../db/notificacao-mongodb.md).
 
 | Coleção | Um documento por | `_id` | Índices principais |
 |---|---|---|---|
-| `notificacao` | aviso (confirmação, alteração, cancelamento, lembrete) | `eventId:tipo` | `(status, enviarEm)` para a varredura; único parcial `consultaId` para o lembrete pendente; `(consultaId, tipo)` |
-| `evento_processado` | anúncio já processado | `eventId` | TTL de 30 dias |
+| `notification` | aviso (confirmação, alteração, cancelamento, lembrete) | `eventId:type` | `(status, sendAt)` para a varredura; único parcial `appointmentId` para o lembrete pendente; `(appointmentId, type)` |
+| `processed_event` | anúncio já processado | `eventId` | TTL de 30 dias |
 
-- **Cópias do anúncio.** `pacienteNome`, `dataHoraConsulta`, `medicoNome` e `destinatario` ficam no
+- **Cópias do anúncio.** `patientName`, `scheduledAt`, `doctorName` e `recipient` ficam no
   documento: 24 horas depois, na hora do lembrete, o serviço não pode perguntar ao agendamento.
 - **TTL seguro.** Se um anúncio com mais de 30 dias for reentregue, o `_id` da notificação ainda
   impede a duplicidade.
@@ -350,17 +350,17 @@ validadores e migrações em [`docs/db/notificacao-mongodb.md`](../db/notificaca
 |---|---|---|
 | Spec F4 com critérios de aceite | `specs/004-notificacao` | 🟢 existe |
 | Modelo das coleções, índices e validadores | `docs/db/notificacao-mongodb.md` | 🟢 existe |
-| Módulo com as dependências (MongoDB, Mongock, RabbitMQ, Mail, Resilience4j, Actuator) | `notificacao-service/pom.xml` | 🟢 existe |
-| Pacotes das camadas com `package-info` e classe de aplicação | `notificacao-service/src/main/java` | 🟢 existe · 🔵 planejado: classes de cada sprint |
+| Módulo com as dependências (MongoDB, Mongock, RabbitMQ, Mail, Resilience4j, Actuator) | `notification-service/pom.xml` | 🟢 existe |
+| Pacotes das camadas com `package-info` e classe de aplicação | `notification-service/src/main/java` | 🟢 existe · 🔵 planejado: classes de cada sprint |
 | 12 regras ArchUnit | `ArchitectureTest` | 🟢 existe |
-| Imagem do serviço e bloco no compose, sem chave do JWT; teste de contexto com Testcontainers MongoDB | `Dockerfile` (alvo `notificacao`), `docker-compose.yml`, `NotificacaoServiceApplicationIT` | 🟢 existe |
+| Imagem do serviço e bloco no compose, sem chave do JWT; teste de contexto com Testcontainers MongoDB | `Dockerfile` (alvo `notification`), `docker-compose.yml`, `NotificationServiceApplicationIT` | 🟢 existe |
 | MongoDB, RabbitMQ e Mailpit | `docker-compose.yml` | 🟢 existe · 🔵 planejado: coleções e topologia |
 
 ### 6.2 Planejado
 
 1. **Sprint 3:** topologia como `@Bean`; listener com retry e rejeição sem reenfileirar;
-   `NotificacaoService` e `EnvioService`; changelogs Mongock (validadores, índice único parcial do
-   lembrete, TTL) e `@EnableMongock`; `LembreteScheduler`; `EmailSender` com Resilience4j; texto
+   `NotificationService` e `DispatchService`; changelogs Mongock (validadores, índice único parcial do
+   lembrete, TTL) e `@EnableMongock`; `ReminderScheduler`; `EmailSender` com Resilience4j; texto
    simples por tipo (data, hora, médico e especialidade); testes com Testcontainers RabbitMQ e
    MongoDB e Awaitility.
 2. **Sprint 5:** métricas de notificações por estado e do circuito do SMTP; saúde do broker;
@@ -370,10 +370,10 @@ validadores e migrações em [`docs/db/notificacao-mongodb.md`](../db/notificaca
 
 | Parâmetro | Valor |
 |---|---|
-| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, rejeição sem reenfileirar → `notificacao.consultas.dlq` |
+| Tentativas no listener | 3, com espera de 1 s, 2 s e 4 s; esgotadas, rejeição sem reenfileirar → `notification.appointments.dlq` |
 | Envio de e-mail | timeout de 5 s; `Retry` do Resilience4j com até 2 repetições e espera de 2 s |
 | Circuit breaker do SMTP | janela deslizante de 10 chamadas; abre com 50 % de falha; 30 s aberto; 3 chamadas de prova |
-| Tentativas de envio por notificação | 3 ciclos do agendador (um por minuto); na terceira falha, `FALHA` com o motivo |
+| Tentativas de envio por notificação | 3 ciclos do agendador (um por minuto); na terceira falha, `FAILED` com o motivo |
 | Reprocessamento da DLQ | manual e documentado no README (Sprint 5): mover as mensagens no painel do RabbitMQ |
 
 ---
@@ -386,8 +386,8 @@ validadores e migrações em [`docs/db/notificacao-mongodb.md`](../db/notificaca
   Se não for compatível, a alternativa registrada é aplicar validadores e índices por
   `MongoTemplate` num `ApplicationRunner` idempotente, com um novo ADR.
 - **E-mail enviado e estado não gravado.** Se o serviço cair entre o envio (passo 9) e a marcação
-  `ENVIADA` (passo 10), a notificação fica `ENVIANDO`. Sem tratamento, ela nunca é reenviada; com um
-  "devolver para `PENDENTE` o que está `ENVIANDO` há muito tempo", ela é reenviada e o paciente pode
+  `SENT` (passo 10), a notificação fica `SENDING`. Sem tratamento, ela nunca é reenviada; com um
+  "devolver para `PENDING` o que está `SENDING` há muito tempo", ela é reenviada e o paciente pode
   receber duas vezes. A escolha (perder um aviso raro ou duplicar um aviso raro) fica para a Sprint 3.
 - **Mailpit não é um servidor real.** Ele aceita tudo; rejeição de destinatário, limite de envio e
   atraso de entrega de um SMTP real não aparecem nos testes locais.

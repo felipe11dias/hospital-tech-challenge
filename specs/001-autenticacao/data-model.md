@@ -8,26 +8,26 @@ classes o representam em cada camada do agendamento e o que o histórico guarda 
 
 ## Banco do agendamento
 
-Migração `V1__identidade_e_cadastros.sql`, em `agendamento-service/src/main/resources/db/migration/`. Seis tabelas, exatamente as do
-DBML v1: `perfil`, `usuario`, `usuario_perfil`, `paciente`, `medico`, `enfermeiro`, com as
+Migração `V1__identity_and_people.sql`, em `scheduling-service/src/main/resources/db/migration/`. Seis tabelas, exatamente as do
+DBML v1: `role`, `user_account`, `user_role`, `patient`, `doctor`, `nurse`, com as
 colunas de auditoria (`created_at`, `last_updated_at`, `created_by`, `last_updated_by`).
 
 Garantias que o DBML descreve em nota e a migração escreve:
 
 | Garantia | SQL | Requisito |
 | --- | --- | --- |
-| Domínio fechado do perfil | `perfil.nome varchar(30)` + `CHECK (nome IN ('ROLE_MEDICO','ROLE_ENFERMEIRO','ROLE_PACIENTE'))`, nunca `CREATE TYPE` | ADR-013; convenção de domínio fechado em `docs/db` |
-| Um perfil por usuário | `uk_usuario_perfil_usuario` (único em `usuario_perfil.usuario_id`) | FR-001, **CA14** |
-| Um cadastro de pessoa por usuário | `ck_usuario_uma_pessoa CHECK (num_nonnulls(paciente_id, medico_id, enfermeiro_id) = 1)` | FR-013 |
-| Dois usuários não apontam para a mesma pessoa | `uk_usuario_paciente`, `uk_usuario_medico`, `uk_usuario_enfermeiro` | FR-013 |
-| Login único | `usuario.login unique` | FR-001 |
-| Identificação de pessoa única | `paciente.cpf`, `medico.crm`, `enfermeiro.coren` únicos | `docs/db`, pontos fixados |
-| Exclusão | `usuario_perfil` em `CASCADE` com o usuário; perfil e pessoas em `RESTRICT` | `docs/db` |
+| Domínio fechado do perfil | `role.name varchar(30)` + `CHECK (name IN ('ROLE_DOCTOR','ROLE_NURSE','ROLE_PATIENT'))`, nunca `CREATE TYPE` | ADR-013; convenção de domínio fechado em `docs/db` |
+| Um perfil por usuário | `uk_user_role_user` (único em `user_role.user_id`) | FR-001, **CA14** |
+| Um cadastro de pessoa por usuário | `ck_user_account_one_person CHECK (num_nonnulls(patient_id, doctor_id, nurse_id) = 1)` | FR-013 |
+| Dois usuários não apontam para a mesma pessoa | `uk_user_account_patient`, `uk_user_account_doctor`, `uk_user_account_nurse` | FR-013 |
+| Login único | `user_account.login unique` | FR-001 |
+| Identificação de pessoa única | `patient.cpf`, `doctor.crm`, `nurse.coren` únicos | `docs/db`, pontos fixados |
+| Exclusão | `user_role` em `CASCADE` com o usuário; perfil e pessoas em `RESTRICT` | `docs/db` |
 | Chave primária | `uuid DEFAULT gen_random_uuid()` (nativo no PostgreSQL 16) | `docs/db` |
 
-A coerência entre perfil e vínculo (`ROLE_PACIENTE` exige `paciente_id`, `ROLE_MEDICO` exige
-`medico_id`, `ROLE_ENFERMEIRO` exige `enfermeiro_id`; FR-013) não cabe em `CHECK`, porque o perfil
-está em outra tabela: é verificada na emissão do token, por `Usuario.conferirCadastroDoPerfil()`
+A coerência entre perfil e vínculo (`ROLE_PATIENT` exige `patient_id`, `ROLE_DOCTOR` exige
+`doctor_id`, `ROLE_NURSE` exige `nurse_id`; FR-013) não cabe em `CHECK`, porque o perfil
+está em outra tabela: é verificada na emissão do token, por `User.checkPersonMatchesRole()`
 (research R5).
 
 ### Carga de demonstração
@@ -37,16 +37,16 @@ Identificadores fixos, para a collection do Postman e os testes. `created_by` e
 
 | Tabela | `id` | Dados |
 | --- | --- | --- |
-| `paciente` | `a1000000-0000-4000-8000-000000000001` | Maria Souza · CPF `52998224725` · nascida em 1985-04-12 · `11987654321` · `maria@exemplo.com` |
-| `medico` | `b1000000-0000-4000-8000-000000000001` | Gregory House · CRM `CRM-SP 123456` · Clínica médica |
-| `enfermeiro` | `c1000000-0000-4000-8000-000000000001` | Ana Lima · COREN `COREN-SP 654321` |
-| `usuario` | `d1000000-0000-4000-8000-000000000001` | `dr.house` → `medico_id` |
-| `usuario` | `d1000000-0000-4000-8000-000000000002` | `enf.ana` → `enfermeiro_id` |
-| `usuario` | `d1000000-0000-4000-8000-000000000003` | `paciente.maria` → `paciente_id` |
-| `perfil` | gerado | `ROLE_MEDICO`, `ROLE_ENFERMEIRO`, `ROLE_PACIENTE`, com descrição |
-| `usuario_perfil` | — | cada usuário com o perfil do seu cadastro |
+| `patient` | `a1000000-0000-4000-8000-000000000001` | Maria Souza · CPF `52998224725` · nascida em 1985-04-12 · `11987654321` · `maria@exemplo.com` |
+| `doctor` | `b1000000-0000-4000-8000-000000000001` | Gregory House · CRM `CRM-SP 123456` · Clínica médica |
+| `nurse` | `c1000000-0000-4000-8000-000000000001` | Ana Lima · COREN `COREN-SP 654321` |
+| `user_account` | `d1000000-0000-4000-8000-000000000001` | `dr.house` → `doctor_id` |
+| `user_account` | `d1000000-0000-4000-8000-000000000002` | `enf.ana` → `nurse_id` |
+| `user_account` | `d1000000-0000-4000-8000-000000000003` | `paciente.maria` → `patient_id` |
+| `role` | gerado | `ROLE_DOCTOR`, `ROLE_NURSE`, `ROLE_PATIENT`, com descrição |
+| `user_role` | — | cada usuário com o perfil do seu cadastro |
 
-`senha_hash` de cada usuário: BCrypt custo 10, gerado uma vez a partir das senhas de
+`password_hash` de cada usuário: BCrypt custo 10, gerado uma vez a partir das senhas de
 [research R14](research.md#r14--carga-de-demonstração). O CPF é de exemplo, com dígitos
 verificadores válidos, para a validação de CPF que a F2 traz.
 
@@ -56,43 +56,43 @@ verificadores válidos, para a validação de CPF que a F2 traz.
 
 | Classe | Pacote | Conteúdo e invariantes |
 | --- | --- | --- |
-| `Usuario` | `domain.entity.usuario` | `id` (UUID), `login`, `senhaHash`, `perfil`, `pacienteId`, `medicoId`, `enfermeiroId` (anuláveis). Fábrica `reconstituir(...)` exige login não vazio de até 60 caracteres, perfil presente e exatamente um vínculo. `identificacaoDePaciente()`: `Optional` com o `pacienteId` para PACIENTE; vazio para os outros; `DadosInconsistentesException` para PACIENTE sem `pacienteId` (FR-005, edge case). |
-| `Perfil` | `domain.entity.usuario` | `enum`: `MEDICO`, `ENFERMEIRO`, `PACIENTE`. Sem prefixo. |
-| `DadosInconsistentesException` | `domain.exception` | Defeito de dado do servidor (research R5). |
+| `User` | `domain.entity.user_account` | `id` (UUID), `login`, `passwordHash`, `role`, `patientId`, `doctorId`, `nurseId` (anuláveis). Fábrica `reconstitute(...)` exige login não vazio de até 60 caracteres, perfil presente e exatamente um vínculo. `patientIdentification()`: `Optional` com o `patientId` para PATIENT; vazio para os outros; `InconsistentDataException` para PATIENT sem `patientId` (FR-005, edge case). |
+| `Role` | `domain.entity.user_account` | `enum`: `DOCTOR`, `NURSE`, `PATIENT`. Sem prefixo. |
+| `InconsistentDataException` | `domain.exception` | Defeito de dado do servidor (research R5). |
 
 ### application
 
 | Classe | Pacote | Papel |
 | --- | --- | --- |
-| `IUsuarioGateway` | `application.gateway` | `Optional<Usuario> buscarPorLogin(String login)` |
-| `ITokenGateway` | `application.gateway` | `String emitir(Usuario usuario, Instant emitidoEm, Instant expiraEm)` |
-| `CarregarCredencialUseCase` | `application.usecase.auth` | `run(String login)` → `Optional<CredencialDTO>` |
-| `EmitirTokenUseCase` | `application.usecase.auth` | `run(String login)` → `TokenEmitidoDTO`; usa `Clock`, validade de 1 h, chama `identificacaoDePaciente()` antes de emitir |
-| `CredencialDTO` | `application.dto` | `record (String login, String senhaHash, Perfil perfil)` |
-| `TokenEmitidoDTO` | `application.dto` | `record (String token, Instant expiraEm)` |
+| `IUserGateway` | `application.gateway` | `Optional<User> findByLogin(String login)` |
+| `ITokenGateway` | `application.gateway` | `String issue(User user_account, Instant issuedAt, Instant expiresAt)` |
+| `LoadCredentialUseCase` | `application.usecase.auth` | `run(String login)` → `Optional<CredentialDTO>` |
+| `IssueTokenUseCase` | `application.usecase.auth` | `run(String login)` → `IssuedTokenDTO`; usa `Clock`, validade de 1 h, chama `patientIdentification()` antes de emitir |
+| `CredentialDTO` | `application.dto` | `record (String login, String passwordHash, Role role)` |
+| `IssuedTokenDTO` | `application.dto` | `record (String token, Instant expiresAt)` |
 
 ### adapter
 
 | Classe | Pacote | Papel |
 | --- | --- | --- |
-| `AuthController` | `adapter.controller` | `credencialDe(login)` → `Optional<CredencialView>`; `emitir(login)` → `TokenView`. Monta gateways e casos de uso a cada chamada, como a referência da Fase 2. |
-| `UsuarioGateway` | `adapter.gateway` | implementa `IUsuarioGateway`: `UsuarioData` → `Usuario`, `ROLE_MEDICO` → `Perfil.MEDICO` |
-| `TokenGateway` | `adapter.gateway` | implementa `ITokenGateway`: `Usuario` → `TokenData` (claims do [contrato](contracts/jwt-claims.md)) → `ITokenEncoder` |
-| `IUsuarioDataSource` | `adapter.datasource` | `Optional<UsuarioData> buscarPorLogin(String login)` |
-| `UsuarioData` | `adapter.datasource.data` | `record (UUID id, String login, String senhaHash, String perfil, UUID pacienteId, UUID medicoId, UUID enfermeiroId)`; `perfil` com prefixo, como no banco |
-| `ITokenEncoder` | `adapter.service` | `String codificar(TokenData dados)` |
-| `TokenData` | `adapter.service.data` | `record (String sub, String uid, List<String> roles, String pacienteId, String iss, Instant emitidoEm, Instant expiraEm)` |
-| `AuthPresenter` | `adapter.presenter` | `CredencialDTO` → `CredencialView`; `TokenEmitidoDTO` → `TokenView` |
-| `CredencialView` | `adapter.presenter.view` | `record (String login, String senhaHash, String authority)` — `authority` com `ROLE_` |
-| `TokenView` | `adapter.presenter.view` | `record (String token, String tipo, Instant expiraEm)` |
+| `AuthController` | `adapter.controller` | `credentialOf(login)` → `Optional<CredentialView>`; `issue(login)` → `TokenView`. Monta gateways e casos de uso a cada chamada, como a referência da Fase 2. |
+| `UserGateway` | `adapter.gateway` | implementa `IUserGateway`: `UserData` → `User`, `ROLE_DOCTOR` → `Role.DOCTOR` |
+| `TokenGateway` | `adapter.gateway` | implementa `ITokenGateway`: `User` → `TokenData` (claims do [contrato](contracts/jwt-claims.md)) → `ITokenEncoder` |
+| `IUserDataSource` | `adapter.datasource` | `Optional<UserData> findByLogin(String login)` |
+| `UserData` | `adapter.datasource.data` | `record (UUID id, String login, String passwordHash, String role, UUID patientId, UUID doctorId, UUID nurseId)`; `role` com prefixo, como no banco |
+| `ITokenEncoder` | `adapter.service` | `String encode(TokenData data)` |
+| `TokenData` | `adapter.service.data` | `record (String sub, String uid, List<String> roles, String patientId, String iss, Instant issuedAt, Instant expiresAt)` |
+| `AuthPresenter` | `adapter.presenter` | `CredentialDTO` → `CredentialView`; `IssuedTokenDTO` → `TokenView` |
+| `CredentialView` | `adapter.presenter.view` | `record (String login, String passwordHash, String authority)` — `authority` com `ROLE_` |
+| `TokenView` | `adapter.presenter.view` | `record (String token, String type, Instant expiresAt)` |
 
 ### infrastructure
 
 | Classe | Pacote | Papel |
 | --- | --- | --- |
-| `UsuarioJpaEntity`, `PerfilJpaEntity` | `infrastructure.persistence.jpa.usuario` | Mapeiam `usuario` e `perfil`; o vínculo `usuario_perfil` é `@ManyToMany` com `@JoinTable`, lido junto (`JOIN FETCH`). Os vínculos de pessoa são colunas UUID, sem entidade de pessoa nesta sprint (research R13). |
-| `UsuarioJpaRepository` | idem | `Spring Data`: `findByLoginComPerfil(login)` |
-| `UsuarioDataSourceJpa` | idem | implementa `IUsuarioDataSource`; `UsuarioJpaEntity` → `UsuarioData` |
+| `UserJpaEntity`, `RoleJpaEntity` | `infrastructure.persistence.jpa.user_account` | Mapeiam `user_account` e `role`; o vínculo `user_role` é `@ManyToMany` com `@JoinTable`, lido junto (`JOIN FETCH`). Os vínculos de pessoa são colunas UUID, sem entidade de pessoa nesta sprint (research R13). |
+| `UserJpaRepository` | idem | `Spring Data`: `findByLoginWithRole(login)` |
+| `UserDataSourceJpa` | idem | implementa `IUserDataSource`; `UserJpaEntity` → `UserData` |
 
 As entidades JPA validam contra a `V1` (`ddl-auto: validate`): só as colunas mapeadas são
 conferidas, então as tabelas de pessoa podem existir sem entidade.
@@ -100,15 +100,15 @@ conferidas, então as tabelas de pessoa podem existir sem entidade.
 ## Banco do histórico
 
 Nenhuma tabela nesta sprint (FR-011: o histórico não tem cadastro de usuários). A `V1` do
-histórico é da F5 (`V1__historico_de_consultas.sql`, Sprint 4).
+histórico é da F5 (`V1__appointment_history.sql`, Sprint 4).
 
 ## Do banco ao token
 
 ```text
-usuario.login ─────────────────────────────► sub
-usuario.id ────────────────────────────────► uid
-perfil.nome 'ROLE_PACIENTE' ─► Perfil.PACIENTE ─► roles ["PACIENTE"] ─► authority ROLE_PACIENTE (verificador)
-usuario.paciente_id ───────────────────────► pacienteId   (só PACIENTE)
-constante ─────────────────────────────────► iss = agendamento-service
+user_account.login ─────────────────────────────► sub
+user_account.id ────────────────────────────────► uid
+role.name 'ROLE_PATIENT' ─► Role.PATIENT ─► roles ["PATIENT"] ─► authority ROLE_PATIENT (verificador)
+user_account.patient_id ───────────────────────► patientId   (só PATIENT)
+constante ─────────────────────────────────► iss = scheduling-service
 Clock + 1 h ───────────────────────────────► iat, exp
 ```
