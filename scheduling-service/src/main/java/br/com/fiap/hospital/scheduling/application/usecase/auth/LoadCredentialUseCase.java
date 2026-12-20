@@ -28,6 +28,6 @@ public final class LoadCredentialUseCase {
             return Optional.empty();
         }
         return users.findByLogin(login)
-                .map(user -> new CredentialDTO(user.login(), user.passwordHash(), user.role()));
+                .map(user -> new CredentialDTO(user.getLogin(), user.getPasswordHash(), user.getRole()));
     }
 }

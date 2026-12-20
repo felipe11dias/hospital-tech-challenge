@@ -15,16 +15,17 @@ import jakarta.persistence.Table;
 
 import org.hibernate.annotations.Immutable;
 
+import br.com.fiap.hospital.scheduling.infrastructure.persistence.jpa.audit.AuditableJpaEntity;
+
 /**
- * Tabela {@code user_account} da V1 (data-model.md, Usuario.login, Usuario.senhaHash e os três vínculos).
- * Os vínculos de pessoa são colunas UUID, sem entidade de pessoa nesta sprint (research R13). A
- * auditoria não é mapeada: na F1 o usuário só é lido, e o {@code ddl-auto: validate} confere só o
- * que está mapeado.
+ * Tabela {@code user_account} da V1 (data-model.md: login, hash da senha e os três vínculos), com
+ * a auditoria herdada de {@link AuditableJpaEntity}. Os vínculos de pessoa são colunas UUID, sem
+ * entidade de pessoa nesta sprint (research R13). Na F1 o usuário só é lido.
  */
 @Entity
 @Immutable
 @Table(name = "user_account")
-public class UserJpaEntity {
+public class UserJpaEntity extends AuditableJpaEntity {
 
     @Id
     private UUID id;

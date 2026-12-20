@@ -51,9 +51,9 @@ class IssueTokenUseCaseTest {
 
     @Test
     void patientWithoutPatientRecordDoesNotReceiveToken() {
-        User inconsistent = User.reconstitute(UUID.fromString("d1000000-0000-4000-8000-000000000009"),
+        User inconsistent = User.restore(UUID.fromString("d1000000-0000-4000-8000-000000000009"),
                 "patient.without.record", "$2a$10$hash", Role.PATIENT,
-                null, UUID.fromString("b1000000-0000-4000-8000-000000000009"), null);
+                null, UUID.fromString("b1000000-0000-4000-8000-000000000009"), null, null, null);
 
         assertThatThrownBy(() -> IssueTokenUseCase.create(login -> Optional.of(inconsistent), tokens, clock)
                 .run("patient.without.record"))
@@ -63,9 +63,9 @@ class IssueTokenUseCaseTest {
 
     @Test
     void doctorLinkedToPatientDoesNotReceiveToken() {
-        User inconsistent = User.reconstitute(UUID.fromString("d1000000-0000-4000-8000-000000000008"),
+        User inconsistent = User.restore(UUID.fromString("d1000000-0000-4000-8000-000000000008"),
                 "doctor.mismatch", "$2a$10$hash", Role.DOCTOR,
-                UUID.fromString("a1000000-0000-4000-8000-000000000001"), null, null);
+                UUID.fromString("a1000000-0000-4000-8000-000000000001"), null, null, null, null);
 
         assertThatThrownBy(() -> IssueTokenUseCase.create(login -> Optional.of(inconsistent), tokens, clock)
                 .run("doctor.mismatch"))
@@ -83,7 +83,7 @@ class IssueTokenUseCaseTest {
         @Override
         public String issue(User user, Instant issuedAt, Instant expiresAt) {
             calls.add(new Call(user, issuedAt, expiresAt));
-            return "token-de-" + user.login();
+            return "token-de-" + user.getLogin();
         }
     }
 }

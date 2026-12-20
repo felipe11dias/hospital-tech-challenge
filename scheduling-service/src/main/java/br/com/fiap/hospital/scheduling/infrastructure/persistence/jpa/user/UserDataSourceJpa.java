@@ -36,6 +36,7 @@ public class UserDataSourceJpa implements IUserDataSource {
         }
         String role = roles.stream().findFirst().map(RoleJpaEntity::getName).orElse(null);
         return new UserData(user.getId(), user.getLogin(), user.getPasswordHash(), role,
-                user.getPatientId(), user.getDoctorId(), user.getNurseId());
+                user.getPatientId(), user.getDoctorId(), user.getNurseId(),
+                user.getCreatedAt(), user.getLastUpdatedAt());
     }
 }

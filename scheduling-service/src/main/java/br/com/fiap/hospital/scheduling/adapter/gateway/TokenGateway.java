@@ -34,9 +34,9 @@ public final class TokenGateway implements ITokenGateway {
     @Override
     public String issue(User user, Instant issuedAt, Instant expiresAt) {
         return encoder.encode(new TokenData(
-                user.login(),
-                user.id().toString(),
-                List.of(user.role().name()),
+                user.getLogin(),
+                user.getId().toString(),
+                List.of(user.getRole().name()),
                 user.patientIdentification().map(UUID::toString).orElse(null),
                 ISSUER,
                 issuedAt,

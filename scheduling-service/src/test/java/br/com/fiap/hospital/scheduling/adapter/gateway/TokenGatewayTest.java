@@ -23,8 +23,8 @@ class TokenGatewayTest {
     @Test
     void buildsTheContractClaims() {
         UUID id = UUID.fromString("d1000000-0000-4000-8000-000000000002");
-        User nurse = User.reconstitute(id, "enf.ana", "$2a$10$hash", Role.NURSE,
-                null, null, UUID.fromString("c1000000-0000-4000-8000-000000000001"));
+        User nurse = User.restore(id, "enf.ana", "$2a$10$hash", Role.NURSE,
+                null, null, UUID.fromString("c1000000-0000-4000-8000-000000000001"), null, null);
         AtomicReference<TokenData> received = new AtomicReference<>();
 
         String token = TokenGateway.create(data -> {
@@ -40,8 +40,8 @@ class TokenGatewayTest {
     @Test
     void F1_CA5_patientTokenCarriesPatientId() {
         UUID mariaId = UUID.fromString("a1000000-0000-4000-8000-000000000001");
-        User patient = User.reconstitute(UUID.fromString("d1000000-0000-4000-8000-000000000003"),
-                "paciente.maria", "$2a$10$hash", Role.PATIENT, mariaId, null, null);
+        User patient = User.restore(UUID.fromString("d1000000-0000-4000-8000-000000000003"),
+                "paciente.maria", "$2a$10$hash", Role.PATIENT, mariaId, null, null, null, null);
 
         TokenData data = claimsOf(patient);
 
@@ -51,8 +51,8 @@ class TokenGatewayTest {
 
     @Test
     void F1_CA6_doctorTokenHasNoPatientId() {
-        User doctor = User.reconstitute(UUID.fromString("d1000000-0000-4000-8000-000000000001"),
-                "dr.house", "$2a$10$hash", Role.DOCTOR, null, UUID.fromString("b1000000-0000-4000-8000-000000000001"), null);
+        User doctor = User.restore(UUID.fromString("d1000000-0000-4000-8000-000000000001"),
+                "dr.house", "$2a$10$hash", Role.DOCTOR, null, UUID.fromString("b1000000-0000-4000-8000-000000000001"), null, null, null);
 
         assertThat(claimsOf(doctor).patientId()).isNull();
     }

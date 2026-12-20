@@ -9,11 +9,13 @@ import jakarta.persistence.Table;
 
 import org.hibernate.annotations.Immutable;
 
-/** Tabela {@code role} da V1: o nome com o prefixo {@code ROLE_} (data-model.md, Perfil.nome). */
+import br.com.fiap.hospital.scheduling.infrastructure.persistence.jpa.audit.AuditableJpaEntity;
+
+/** Tabela {@code role} da V1: o nome com o prefixo {@code ROLE_} (data-model.md), com a auditoria herdada. */
 @Entity
 @Immutable
 @Table(name = "role")
-public class RoleJpaEntity {
+public class RoleJpaEntity extends AuditableJpaEntity {
 
     @Id
     private UUID id;

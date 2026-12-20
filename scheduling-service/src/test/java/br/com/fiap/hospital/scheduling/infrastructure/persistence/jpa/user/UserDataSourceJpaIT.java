@@ -47,6 +47,8 @@ class UserDataSourceJpaIT {
         assertThat(data.doctorId()).isEqualTo(UUID.fromString("b1000000-0000-4000-8000-000000000001"));
         assertThat(data.patientId()).isNull();
         assertThat(data.nurseId()).isNull();
+        assertThat(data.createdAt()).isNotNull();
+        assertThat(data.lastUpdatedAt()).isNotNull();
     }
 
     @Test

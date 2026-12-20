@@ -5,7 +5,7 @@ package br.com.fiap.hospital.scheduling.domain.exception;
  * PATIENT sem cadastro de paciente (research R5). É defeito do servidor, não do pedido: a API o
  * responde com 500, sem detalhe interno, e o detalhe vai para o log.
  */
-public class InconsistentDataException extends RuntimeException {
+public class InconsistentDataException extends DomainException {
 
     public InconsistentDataException(String message) {
         super(message);
