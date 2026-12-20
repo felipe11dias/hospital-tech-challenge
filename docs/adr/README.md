@@ -26,6 +26,7 @@ tomada.
 | [ADR-015](ADR-015-banco-por-servico-e-mongodb-nas-notificacoes.md) | Um banco independente por serviço, e MongoDB nas notificações | todos | Aceita |
 | [ADR-016](ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md) | Suíte de testes completa e verde ao fim de cada sprint | todos | Aceita |
 | [ADR-017](ADR-017-collection-e-prints-do-postman-ao-fim-de-cada-sprint.md) | Collection e prints do Postman ao fim de cada sprint | todos | Aceita |
+| [ADR-018](ADR-018-codigo-em-ingles.md) | Código em inglês; texto para pessoas em português | todos | Aceita |
 
 ## Referências
 
