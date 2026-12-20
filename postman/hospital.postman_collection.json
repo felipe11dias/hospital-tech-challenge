@@ -18,21 +18,21 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const cripto = require(\"crypto-js\");",
+                  "const cryptoJs = require(\"crypto-js\");",
                   "function claims(t) {",
                   "  let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
                   "  while (p.length % 4) { p += '='; }",
-                  "  return JSON.parse(cripto.enc.Base64.parse(p).toString(cripto.enc.Utf8));",
+                  "  return JSON.parse(cryptoJs.enc.Base64.parse(p).toString(cryptoJs.enc.Utf8));",
                   "}",
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
-                  "const corpo = pm.response.json();",
-                  "pm.test(\"Tipo Bearer e expiração informada\", () => { pm.expect(corpo.tipo).to.eql(\"Bearer\"); pm.expect(corpo.expiraEm).to.be.a(\"string\"); });",
-                  "const c = claims(corpo.token);",
-                  "pm.test(\"Claims: sub dr.house, perfil MEDICO, emissor agendamento-service\", () => { pm.expect(c.sub).to.eql(\"dr.house\"); pm.expect(c.roles).to.eql([\"MEDICO\"]); pm.expect(c.iss).to.eql(\"agendamento-service\"); pm.expect(c.uid).to.match(/^[0-9a-f-]{36}$/); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Tipo Bearer e expiração informada\", () => { pm.expect(body.type).to.eql(\"Bearer\"); pm.expect(body.expiresAt).to.be.a(\"string\"); });",
+                  "const c = claims(body.token);",
+                  "pm.test(\"Claims: sub dr.house, perfil DOCTOR, emissor scheduling-service\", () => { pm.expect(c.sub).to.eql(\"dr.house\"); pm.expect(c.roles).to.eql([\"DOCTOR\"]); pm.expect(c.iss).to.eql(\"scheduling-service\"); pm.expect(c.uid).to.match(/^[0-9a-f-]{36}$/); });",
                   "pm.test(\"Validade de 1 hora (exp - iat = 3600)\", () => pm.expect(c.exp - c.iat).to.eql(3600));",
-                  "pm.test(\"Sem pacienteId (CA6)\", () => pm.expect(c).to.not.have.property(\"pacienteId\"));",
-                  "pm.environment.set(\"tokenMedico\", corpo.token);"
+                  "pm.test(\"Sem patientId (CA6)\", () => pm.expect(c).to.not.have.property(\"patientId\"));",
+                  "pm.environment.set(\"doctorToken\", body.token);"
                 ]
               }
             }
@@ -40,8 +40,8 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
-            "description": "Troca usuário e senha (HTTP Basic) pelo token JWT RS256 de 1 hora e o guarda em `tokenMedico`. F1 CA1, CA6.",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
+            "description": "Troca usuário e senha (HTTP Basic) pelo token JWT RS256 de 1 hora e o guarda em `doctorToken`. F1 CA1, CA6.",
             "auth": {
               "type": "basic",
               "basic": [
@@ -52,7 +52,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "{{senhaMedico}}",
+                  "value": "{{doctorPassword}}",
                   "type": "string"
                 }
               ]
@@ -68,21 +68,21 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const cripto = require(\"crypto-js\");",
+                  "const cryptoJs = require(\"crypto-js\");",
                   "function claims(t) {",
                   "  let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
                   "  while (p.length % 4) { p += '='; }",
-                  "  return JSON.parse(cripto.enc.Base64.parse(p).toString(cripto.enc.Utf8));",
+                  "  return JSON.parse(cryptoJs.enc.Base64.parse(p).toString(cryptoJs.enc.Utf8));",
                   "}",
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
-                  "const corpo = pm.response.json();",
-                  "pm.test(\"Tipo Bearer e expiração informada\", () => { pm.expect(corpo.tipo).to.eql(\"Bearer\"); pm.expect(corpo.expiraEm).to.be.a(\"string\"); });",
-                  "const c = claims(corpo.token);",
-                  "pm.test(\"Claims: sub enf.ana, perfil ENFERMEIRO, emissor agendamento-service\", () => { pm.expect(c.sub).to.eql(\"enf.ana\"); pm.expect(c.roles).to.eql([\"ENFERMEIRO\"]); pm.expect(c.iss).to.eql(\"agendamento-service\"); pm.expect(c.uid).to.match(/^[0-9a-f-]{36}$/); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Tipo Bearer e expiração informada\", () => { pm.expect(body.type).to.eql(\"Bearer\"); pm.expect(body.expiresAt).to.be.a(\"string\"); });",
+                  "const c = claims(body.token);",
+                  "pm.test(\"Claims: sub enf.ana, perfil NURSE, emissor scheduling-service\", () => { pm.expect(c.sub).to.eql(\"enf.ana\"); pm.expect(c.roles).to.eql([\"NURSE\"]); pm.expect(c.iss).to.eql(\"scheduling-service\"); pm.expect(c.uid).to.match(/^[0-9a-f-]{36}$/); });",
                   "pm.test(\"Validade de 1 hora (exp - iat = 3600)\", () => pm.expect(c.exp - c.iat).to.eql(3600));",
-                  "pm.test(\"Sem pacienteId (CA6)\", () => pm.expect(c).to.not.have.property(\"pacienteId\"));",
-                  "pm.environment.set(\"tokenEnfermeiro\", corpo.token);"
+                  "pm.test(\"Sem patientId (CA6)\", () => pm.expect(c).to.not.have.property(\"patientId\"));",
+                  "pm.environment.set(\"nurseToken\", body.token);"
                 ]
               }
             }
@@ -90,8 +90,8 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
-            "description": "Troca usuário e senha (HTTP Basic) pelo token JWT RS256 de 1 hora e o guarda em `tokenEnfermeiro`. F1 CA2.",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
+            "description": "Troca usuário e senha (HTTP Basic) pelo token JWT RS256 de 1 hora e o guarda em `nurseToken`. F1 CA2.",
             "auth": {
               "type": "basic",
               "basic": [
@@ -102,7 +102,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "{{senhaEnfermeira}}",
+                  "value": "{{nursePassword}}",
                   "type": "string"
                 }
               ]
@@ -118,21 +118,21 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const cripto = require(\"crypto-js\");",
+                  "const cryptoJs = require(\"crypto-js\");",
                   "function claims(t) {",
                   "  let p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
                   "  while (p.length % 4) { p += '='; }",
-                  "  return JSON.parse(cripto.enc.Base64.parse(p).toString(cripto.enc.Utf8));",
+                  "  return JSON.parse(cryptoJs.enc.Base64.parse(p).toString(cryptoJs.enc.Utf8));",
                   "}",
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
-                  "const corpo = pm.response.json();",
-                  "pm.test(\"Tipo Bearer e expiração informada\", () => { pm.expect(corpo.tipo).to.eql(\"Bearer\"); pm.expect(corpo.expiraEm).to.be.a(\"string\"); });",
-                  "const c = claims(corpo.token);",
-                  "pm.test(\"Claims: sub paciente.maria, perfil PACIENTE, emissor agendamento-service\", () => { pm.expect(c.sub).to.eql(\"paciente.maria\"); pm.expect(c.roles).to.eql([\"PACIENTE\"]); pm.expect(c.iss).to.eql(\"agendamento-service\"); pm.expect(c.uid).to.match(/^[0-9a-f-]{36}$/); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Tipo Bearer e expiração informada\", () => { pm.expect(body.type).to.eql(\"Bearer\"); pm.expect(body.expiresAt).to.be.a(\"string\"); });",
+                  "const c = claims(body.token);",
+                  "pm.test(\"Claims: sub paciente.maria, perfil PATIENT, emissor scheduling-service\", () => { pm.expect(c.sub).to.eql(\"paciente.maria\"); pm.expect(c.roles).to.eql([\"PATIENT\"]); pm.expect(c.iss).to.eql(\"scheduling-service\"); pm.expect(c.uid).to.match(/^[0-9a-f-]{36}$/); });",
                   "pm.test(\"Validade de 1 hora (exp - iat = 3600)\", () => pm.expect(c.exp - c.iat).to.eql(3600));",
-                  "pm.test(\"pacienteId do cadastro da paciente (CA5)\", () => pm.expect(c.pacienteId).to.eql(pm.environment.get(\"pacienteMaria\")));",
-                  "pm.environment.set(\"tokenPaciente\", corpo.token);"
+                  "pm.test(\"patientId do cadastro da paciente (CA5)\", () => pm.expect(c.patientId).to.eql(pm.environment.get(\"mariaPatientId\")));",
+                  "pm.environment.set(\"patientToken\", body.token);"
                 ]
               }
             }
@@ -140,8 +140,8 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
-            "description": "Troca usuário e senha (HTTP Basic) pelo token JWT RS256 de 1 hora e o guarda em `tokenPaciente`. F1 CA5.",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
+            "description": "Troca usuário e senha (HTTP Basic) pelo token JWT RS256 de 1 hora e o guarda em `patientToken`. F1 CA5.",
             "auth": {
               "type": "basic",
               "basic": [
@@ -152,7 +152,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "{{senhaPaciente}}",
+                  "value": "{{patientPassword}}",
                   "type": "string"
                 }
               ]
@@ -188,14 +188,14 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseHistorico}}/graphql",
+            "url": "{{historyUrl}}/graphql",
             "description": "O histórico verifica o token só com a chave pública, sem cadastro de usuários (F1 CA10, FR-011). Até a F5 não há handler em `/graphql`: o 404 prova que a autenticação passou.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenMedico}}",
+                  "value": "{{doctorToken}}",
                   "type": "string"
                 }
               ]
@@ -223,7 +223,7 @@
                   "pm.test(\"Não é 401 nem 403: o token passou pela verificação\", () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403]));",
                   "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-encontrado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-encontrado\"));"
+                  "pm.test(\"Tipo not-found\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/not-found\"));"
                 ]
               }
             }
@@ -231,14 +231,14 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/consultas/{{consultaId}}",
-            "description": "A cadeia JWT do agendamento aceita o token. As rotas de consulta chegam com a F2 (Sprint 2); até lá, 404 em ProblemDetail `nao-encontrado`.",
+            "url": "{{schedulingUrl}}/api/v1/appointments/{{appointmentId}}",
+            "description": "A cadeia JWT do agendamento aceita o token. As rotas de consulta chegam com a F2 (Sprint 2); até lá, 404 em ProblemDetail `not-found`.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenMedico}}",
+                  "value": "{{doctorToken}}",
                   "type": "string"
                 }
               ]
@@ -274,14 +274,14 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseHistorico}}/graphql",
+            "url": "{{historyUrl}}/graphql",
             "description": "O histórico verifica o token só com a chave pública, sem cadastro de usuários (F1 CA10, FR-011). Até a F5 não há handler em `/graphql`: o 404 prova que a autenticação passou.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenEnfermeiro}}",
+                  "value": "{{nurseToken}}",
                   "type": "string"
                 }
               ]
@@ -309,7 +309,7 @@
                   "pm.test(\"Não é 401 nem 403: o token passou pela verificação\", () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403]));",
                   "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-encontrado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-encontrado\"));"
+                  "pm.test(\"Tipo not-found\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/not-found\"));"
                 ]
               }
             }
@@ -317,14 +317,14 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/consultas/{{consultaId}}",
-            "description": "A cadeia JWT do agendamento aceita o token. As rotas de consulta chegam com a F2 (Sprint 2); até lá, 404 em ProblemDetail `nao-encontrado`.",
+            "url": "{{schedulingUrl}}/api/v1/appointments/{{appointmentId}}",
+            "description": "A cadeia JWT do agendamento aceita o token. As rotas de consulta chegam com a F2 (Sprint 2); até lá, 404 em ProblemDetail `not-found`.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenEnfermeiro}}",
+                  "value": "{{nurseToken}}",
                   "type": "string"
                 }
               ]
@@ -360,14 +360,14 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseHistorico}}/graphql",
+            "url": "{{historyUrl}}/graphql",
             "description": "O histórico verifica o token só com a chave pública, sem cadastro de usuários (F1 CA10, FR-011). Até a F5 não há handler em `/graphql`: o 404 prova que a autenticação passou.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenPaciente}}",
+                  "value": "{{patientToken}}",
                   "type": "string"
                 }
               ]
@@ -395,7 +395,7 @@
                   "pm.test(\"Não é 401 nem 403: o token passou pela verificação\", () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403]));",
                   "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-encontrado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-encontrado\"));"
+                  "pm.test(\"Tipo not-found\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/not-found\"));"
                 ]
               }
             }
@@ -403,14 +403,14 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/consultas/{{consultaId}}",
-            "description": "A cadeia JWT do agendamento aceita o token. As rotas de consulta chegam com a F2 (Sprint 2); até lá, 404 em ProblemDetail `nao-encontrado`.",
+            "url": "{{schedulingUrl}}/api/v1/appointments/{{appointmentId}}",
+            "description": "A cadeia JWT do agendamento aceita o token. As rotas de consulta chegam com a F2 (Sprint 2); até lá, 404 em ProblemDetail `not-found`.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenPaciente}}",
+                  "value": "{{patientToken}}",
                   "type": "string"
                 }
               ]
@@ -422,7 +422,7 @@
     },
     {
       "name": "4. Cenários negativos",
-      "description": "Cada recusa com o status, o tipo de ProblemDetail e o cabeçalho esperados. O 403 por perfil (F1 CA11 a CA13) ainda não tem rota: está provado no build (`PermissoesTest`) e entra aqui com os endpoints de consulta da F2 e da F3.",
+      "description": "Cada recusa com o status, o tipo de ProblemDetail e o cabeçalho esperados. O 403 por perfil (F1 CA11 a CA13) ainda não tem rota: está provado no build (`PermissionsTest`) e entra aqui com os endpoints de consulta da F2 e da F3.",
       "item": [
         {
           "name": "41 · Token com senha errada — 401",
@@ -434,10 +434,10 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo credenciais-invalidas\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/credenciais-invalidas\"));",
+                  "pm.test(\"Tipo invalid-credentials\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/invalid-credentials\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
-                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"agendamento\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"agendamento\\\"\"));",
-                  "pm.environment.set(\"respostaSenhaErrada\", pm.response.text());"
+                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"scheduling\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"scheduling\\\"\"));",
+                  "pm.environment.set(\"wrongPasswordResponse\", pm.response.text());"
                 ]
               }
             }
@@ -445,7 +445,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
             "description": "Senha incorreta: 401, sem token (F1 CA3).",
             "auth": {
               "type": "basic",
@@ -475,10 +475,10 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo credenciais-invalidas\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/credenciais-invalidas\"));",
+                  "pm.test(\"Tipo invalid-credentials\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/invalid-credentials\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
-                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"agendamento\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"agendamento\\\"\"));",
-                  "pm.test(\"Corpo idêntico ao da senha errada (CA4, FR-009)\", () => pm.expect(pm.response.text()).to.eql(pm.environment.get(\"respostaSenhaErrada\")));"
+                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"scheduling\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"scheduling\\\"\"));",
+                  "pm.test(\"Corpo idêntico ao da senha errada (CA4, FR-009)\", () => pm.expect(pm.response.text()).to.eql(pm.environment.get(\"wrongPasswordResponse\")));"
                 ]
               }
             }
@@ -486,7 +486,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
             "description": "Usuário que não existe recebe exatamente a resposta da senha errada: a API não revela quais logins existem (F1 CA4, FR-009).",
             "auth": {
               "type": "basic",
@@ -516,9 +516,9 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo credenciais-invalidas\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/credenciais-invalidas\"));",
+                  "pm.test(\"Tipo invalid-credentials\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/invalid-credentials\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
-                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"agendamento\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"agendamento\\\"\"));"
+                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"scheduling\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"scheduling\\\"\"));"
                 ]
               }
             }
@@ -526,7 +526,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
             "description": "Pedido de token sem cabeçalho Authorization.",
             "auth": {
               "type": "noauth"
@@ -544,9 +544,9 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo credenciais-invalidas\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/credenciais-invalidas\"));",
+                  "pm.test(\"Tipo invalid-credentials\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/invalid-credentials\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
-                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"agendamento\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"agendamento\\\"\"));"
+                  "pm.test(\"WWW-Authenticate: Basic realm=\\\"scheduling\\\"\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic realm=\\\"scheduling\\\"\"));"
                 ]
               }
             }
@@ -554,14 +554,14 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
             "description": "Um token não serve para pedir outro: a rota do token só aceita HTTP Basic.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenMedico}}",
+                  "value": "{{doctorToken}}",
                   "type": "string"
                 }
               ]
@@ -579,7 +579,7 @@
                 "exec": [
                   "pm.test(\"Status 405\", () => pm.response.to.have.status(405));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo metodo-nao-permitido\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/metodo-nao-permitido\"));",
+                  "pm.test(\"Tipo method-not-allowed\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/method-not-allowed\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"Allow: POST\", () => pm.expect(pm.response.headers.get(\"Allow\")).to.include(\"POST\"));"
                 ]
@@ -589,7 +589,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
             "description": "A rota do token só aceita POST; outro método recebe 405 com o cabeçalho Allow.",
             "auth": {
               "type": "basic",
@@ -601,7 +601,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "{{senhaMedico}}",
+                  "value": "{{doctorPassword}}",
                   "type": "string"
                 }
               ]
@@ -619,7 +619,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -629,7 +629,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/consultas/{{consultaId}}",
+            "url": "{{schedulingUrl}}/api/v1/appointments/{{appointmentId}}",
             "description": "Requisição a operação protegida sem cabeçalho Authorization. F1 CA7, FR-007.",
             "auth": {
               "type": "noauth"
@@ -645,14 +645,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const cripto = require(\"crypto-js\");",
-                  "const partes = pm.environment.get(\"tokenMedico\").split('.');",
-                  "let p = partes[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "const cryptoJs = require(\"crypto-js\");",
+                  "const parts = pm.environment.get(\"doctorToken\").split('.');",
+                  "let p = parts[1].replace(/-/g, '+').replace(/_/g, '/');",
                   "while (p.length % 4) { p += '='; }",
-                  "const c = JSON.parse(cripto.enc.Base64.parse(p).toString(cripto.enc.Utf8));",
-                  "c.roles = [\"MEDICO\", \"ENFERMEIRO\"];",
-                  "const novo = cripto.enc.Base64.stringify(cripto.enc.Utf8.parse(JSON.stringify(c))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
-                  "pm.variables.set(\"tokenAdulterado\", partes[0] + '.' + novo + '.' + partes[2]);"
+                  "const c = JSON.parse(cryptoJs.enc.Base64.parse(p).toString(cryptoJs.enc.Utf8));",
+                  "c.roles = [\"DOCTOR\", \"NURSE\"];",
+                  "const payload = cryptoJs.enc.Base64.stringify(cryptoJs.enc.Utf8.parse(JSON.stringify(c))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "pm.variables.set(\"tamperedToken\", parts[0] + '.' + payload + '.' + parts[2]);"
                 ]
               }
             },
@@ -663,7 +663,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -673,14 +673,14 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/consultas/{{consultaId}}",
-            "description": "O token do médico com o payload trocado (perfis MEDICO e ENFERMEIRO) e a assinatura original. F1 CA9, FR-007.",
+            "url": "{{schedulingUrl}}/api/v1/appointments/{{appointmentId}}",
+            "description": "O token do médico com o payload trocado (perfis DOCTOR e NURSE) e a assinatura original. F1 CA9, FR-007.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenAdulterado}}",
+                  "value": "{{tamperedToken}}",
                   "type": "string"
                 }
               ]
@@ -698,7 +698,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -708,14 +708,14 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/consultas/{{consultaId}}",
+            "url": "{{schedulingUrl}}/api/v1/appointments/{{appointmentId}}",
             "description": "Token bem formado, válido até 2100, assinado por uma chave RSA que não é a do sistema. F1 CA9, FR-007.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenOutraChave}}",
+                  "value": "{{otherKeyToken}}",
                   "type": "string"
                 }
               ]
@@ -731,7 +731,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"tokenExpirado\")) { console.warn(\"Defina tokenExpirado: sh postman/ferramentas/token-expirado.sh\"); }"
+                  "if (!pm.environment.get(\"expiredToken\")) { console.warn(\"Defina expiredToken: sh postman/tools/expired-token.sh\"); }"
                 ]
               }
             },
@@ -742,7 +742,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -752,14 +752,14 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/consultas/{{consultaId}}",
-            "description": "Token assinado com a chave do ambiente, vencido há uma hora (gerado por `postman/ferramentas/token-expirado.sh`). F1 CA8, FR-007.",
+            "url": "{{schedulingUrl}}/api/v1/appointments/{{appointmentId}}",
+            "description": "Token assinado com a chave do ambiente, vencido há uma hora (gerado por `postman/tools/expired-token.sh`). F1 CA8, FR-007.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenExpirado}}",
+                  "value": "{{expiredToken}}",
                   "type": "string"
                 }
               ]
@@ -777,7 +777,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -792,7 +792,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseHistorico}}/graphql",
+            "url": "{{historyUrl}}/graphql",
             "description": "Requisição a operação protegida sem cabeçalho Authorization. F1 CA7, FR-007.",
             "auth": {
               "type": "noauth"
@@ -817,14 +817,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const cripto = require(\"crypto-js\");",
-                  "const partes = pm.environment.get(\"tokenMedico\").split('.');",
-                  "let p = partes[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "const cryptoJs = require(\"crypto-js\");",
+                  "const parts = pm.environment.get(\"doctorToken\").split('.');",
+                  "let p = parts[1].replace(/-/g, '+').replace(/_/g, '/');",
                   "while (p.length % 4) { p += '='; }",
-                  "const c = JSON.parse(cripto.enc.Base64.parse(p).toString(cripto.enc.Utf8));",
-                  "c.roles = [\"MEDICO\", \"ENFERMEIRO\"];",
-                  "const novo = cripto.enc.Base64.stringify(cripto.enc.Utf8.parse(JSON.stringify(c))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
-                  "pm.variables.set(\"tokenAdulterado\", partes[0] + '.' + novo + '.' + partes[2]);"
+                  "const c = JSON.parse(cryptoJs.enc.Base64.parse(p).toString(cryptoJs.enc.Utf8));",
+                  "c.roles = [\"DOCTOR\", \"NURSE\"];",
+                  "const payload = cryptoJs.enc.Base64.stringify(cryptoJs.enc.Utf8.parse(JSON.stringify(c))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "pm.variables.set(\"tamperedToken\", parts[0] + '.' + payload + '.' + parts[2]);"
                 ]
               }
             },
@@ -835,7 +835,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -850,14 +850,14 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseHistorico}}/graphql",
-            "description": "O token do médico com o payload trocado (perfis MEDICO e ENFERMEIRO) e a assinatura original. F1 CA9, FR-007.",
+            "url": "{{historyUrl}}/graphql",
+            "description": "O token do médico com o payload trocado (perfis DOCTOR e NURSE) e a assinatura original. F1 CA9, FR-007.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenAdulterado}}",
+                  "value": "{{tamperedToken}}",
                   "type": "string"
                 }
               ]
@@ -884,7 +884,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -899,14 +899,14 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseHistorico}}/graphql",
+            "url": "{{historyUrl}}/graphql",
             "description": "Token bem formado, válido até 2100, assinado por uma chave RSA que não é a do sistema. F1 CA9, FR-007.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenOutraChave}}",
+                  "value": "{{otherKeyToken}}",
                   "type": "string"
                 }
               ]
@@ -931,7 +931,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"tokenExpirado\")) { console.warn(\"Defina tokenExpirado: sh postman/ferramentas/token-expirado.sh\"); }"
+                  "if (!pm.environment.get(\"expiredToken\")) { console.warn(\"Defina expiredToken: sh postman/tools/expired-token.sh\"); }"
                 ]
               }
             },
@@ -942,7 +942,7 @@
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo nao-autenticado\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/nao-autenticado\"));",
+                  "pm.test(\"Tipo unauthenticated\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/unauthenticated\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"WWW-Authenticate: Bearer\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Bearer\"));"
                 ]
@@ -957,14 +957,14 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseHistorico}}/graphql",
-            "description": "Token assinado com a chave do ambiente, vencido há uma hora (gerado por `postman/ferramentas/token-expirado.sh`). F1 CA8, FR-007.",
+            "url": "{{historyUrl}}/graphql",
+            "description": "Token assinado com a chave do ambiente, vencido há uma hora (gerado por `postman/tools/expired-token.sh`). F1 CA8, FR-007.",
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{tokenExpirado}}",
+                  "value": "{{expiredToken}}",
                   "type": "string"
                 }
               ]
@@ -985,7 +985,7 @@
     },
     {
       "name": "5. Dados inconsistentes (exige preparo)",
-      "description": "Antes: `sh postman/ferramentas/dado-inconsistente.sh criar`. Depois: `... remover`. O script cria no banco local um usuário MEDICO vinculado a um cadastro de paciente.",
+      "description": "Antes: `sh postman/tools/inconsistent-data.sh create`. Depois: `... remove`. O script cria no banco local um usuário DOCTOR vinculado a um cadastro de paciente.",
       "item": [
         {
           "name": "55 · Token de usuário com cadastro de outro tipo — 500",
@@ -997,7 +997,7 @@
                 "exec": [
                   "pm.test(\"Status 500\", () => pm.response.to.have.status(500));",
                   "pm.test(\"Corpo em ProblemDetail (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
-                  "pm.test(\"Tipo dados-inconsistentes\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problemas/dados-inconsistentes\"));",
+                  "pm.test(\"Tipo inconsistent-data\", () => pm.expect(pm.response.json().type).to.eql(\"https://hospital.example/problems/inconsistent-data\"));",
                   "pm.test(\"Sem rastro de pilha nem token na resposta\", () => { pm.expect(pm.response.text()).to.not.include(\"Exception\"); pm.expect(pm.response.json()).to.not.have.property(\"token\"); });",
                   "pm.test(\"Sem detalhe interno\", () => pm.expect(pm.response.json().detail).to.not.include(\"medico.inconsistente\"));"
                 ]
@@ -1007,8 +1007,8 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseAgendamento}}/api/v1/auth/token",
-            "description": "O cadastro vinculado não é do tipo do perfil: o agendamento não emite token e responde 500 `dados-inconsistentes` (F1 FR-013, research R5).",
+            "url": "{{schedulingUrl}}/api/v1/auth/token",
+            "description": "O cadastro vinculado não é do tipo do perfil: o agendamento não emite token e responde 500 `inconsistent-data` (F1 FR-013, research R5).",
             "auth": {
               "type": "basic",
               "basic": [
@@ -1019,7 +1019,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "{{senhaMedico}}",
+                  "value": "{{doctorPassword}}",
                   "type": "string"
                 }
               ]
@@ -1050,7 +1050,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/actuator/health",
+            "url": "{{schedulingUrl}}/actuator/health",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1074,7 +1074,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/actuator/info",
+            "url": "{{schedulingUrl}}/actuator/info",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1098,7 +1098,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/actuator/prometheus",
+            "url": "{{schedulingUrl}}/actuator/prometheus",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1123,7 +1123,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/v3/api-docs",
+            "url": "{{schedulingUrl}}/v3/api-docs",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1147,7 +1147,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseAgendamento}}/swagger-ui/index.html",
+            "url": "{{schedulingUrl}}/swagger-ui/index.html",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1172,7 +1172,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseNotificacao}}/actuator/health",
+            "url": "{{notificationUrl}}/actuator/health",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1196,7 +1196,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseNotificacao}}/actuator/info",
+            "url": "{{notificationUrl}}/actuator/info",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1220,7 +1220,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseNotificacao}}/actuator/prometheus",
+            "url": "{{notificationUrl}}/actuator/prometheus",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1245,7 +1245,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseHistorico}}/actuator/health",
+            "url": "{{historyUrl}}/actuator/health",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1269,7 +1269,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseHistorico}}/actuator/info",
+            "url": "{{historyUrl}}/actuator/info",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1293,7 +1293,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseHistorico}}/actuator/prometheus",
+            "url": "{{historyUrl}}/actuator/prometheus",
             "description": "",
             "auth": {
               "type": "noauth"
