@@ -170,7 +170,7 @@ infraestrutura e as do histórico, que são onde a segurança do Spring mora.
 | `ProblemDetailAdvice` | `api.rest.spring` | `InconsistentDataException` → 500; base para F2 e F3 | domain (exceções) |
 | `OpenApiConfig` | `api.rest.spring` | esquemas `basic` e `bearer` no springdoc | — |
 | `JpaConfig` | `persistence.jpa` | `@EnableJpaRepositories` e `@EntityScan` no pacote: a classe de aplicação fica em `main`, e a varredura automática só olharia ali | — |
-| `UserJpaEntity`, `RoleJpaEntity` | `persistence.jpa.user_account` | mapeamento de `user_account`, `role`, `user_role` | — |
+| `UserJpaEntity`, `RoleJpaEntity` | `persistence.jpa.user` | mapeamento de `user_account`, `role`, `user_role` | — |
 | `UserJpaRepository` | idem | `@Query` com `JOIN FETCH` do perfil, por login | — |
 | `UserDataSourceJpa` | idem | `IUserDataSource` sobre o repositório | adapter |
 | `RsaKeys` | `token.jwt` | lê PKCS#8, deriva a pública, falha com mensagem clara se faltar | — |

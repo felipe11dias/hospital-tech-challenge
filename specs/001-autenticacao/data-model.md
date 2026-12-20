@@ -56,8 +56,8 @@ verificadores válidos, para a validação de CPF que a F2 traz.
 
 | Classe | Pacote | Conteúdo e invariantes |
 | --- | --- | --- |
-| `User` | `domain.entity.user_account` | `id` (UUID), `login`, `passwordHash`, `role`, `patientId`, `doctorId`, `nurseId` (anuláveis). Fábrica `reconstitute(...)` exige login não vazio de até 60 caracteres, perfil presente e exatamente um vínculo. `patientIdentification()`: `Optional` com o `patientId` para PATIENT; vazio para os outros; `InconsistentDataException` para PATIENT sem `patientId` (FR-005, edge case). |
-| `Role` | `domain.entity.user_account` | `enum`: `DOCTOR`, `NURSE`, `PATIENT`. Sem prefixo. |
+| `User` | `domain.entity.user` | `id` (UUID), `login`, `passwordHash`, `role`, `patientId`, `doctorId`, `nurseId` (anuláveis). Fábrica `reconstitute(...)` exige login não vazio de até 60 caracteres, perfil presente e exatamente um vínculo. `patientIdentification()`: `Optional` com o `patientId` para PATIENT; vazio para os outros; `InconsistentDataException` para PATIENT sem `patientId` (FR-005, edge case). |
+| `Role` | `domain.entity.user` | `enum`: `DOCTOR`, `NURSE`, `PATIENT`. Sem prefixo. |
 | `InconsistentDataException` | `domain.exception` | Defeito de dado do servidor (research R5). |
 
 ### application
@@ -90,7 +90,7 @@ verificadores válidos, para a validação de CPF que a F2 traz.
 
 | Classe | Pacote | Papel |
 | --- | --- | --- |
-| `UserJpaEntity`, `RoleJpaEntity` | `infrastructure.persistence.jpa.user_account` | Mapeiam `user_account` e `role`; o vínculo `user_role` é `@ManyToMany` com `@JoinTable`, lido junto (`JOIN FETCH`). Os vínculos de pessoa são colunas UUID, sem entidade de pessoa nesta sprint (research R13). |
+| `UserJpaEntity`, `RoleJpaEntity` | `infrastructure.persistence.jpa.user` | Mapeiam `user_account` e `role`; o vínculo `user_role` é `@ManyToMany` com `@JoinTable`, lido junto (`JOIN FETCH`). Os vínculos de pessoa são colunas UUID, sem entidade de pessoa nesta sprint (research R13). |
 | `UserJpaRepository` | idem | `Spring Data`: `findByLoginWithRole(login)` |
 | `UserDataSourceJpa` | idem | implementa `IUserDataSource`; `UserJpaEntity` → `UserData` |
 
