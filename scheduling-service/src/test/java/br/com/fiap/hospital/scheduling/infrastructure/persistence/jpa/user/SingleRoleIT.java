@@ -17,7 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Perfil único por usuário, garantido pelo banco (data-model.md, UsuarioPerfil.usuarioId; índice
+ * Perfil único por usuário, garantido pelo banco (data-model.md, user_role.user_id; índice
  * uk_user_role_user da V1; ADR-013; F1 CA14).
  */
 @Testcontainers
