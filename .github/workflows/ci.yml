@@ -2,7 +2,7 @@
 #
 # O Principio II da constituicao exige `mvn verify` verde como condicao de pronto. Rodar isso
 # aqui transforma a exigencia em porta automatica, e nao em disciplina individual.
-# O runner do GitHub tem Docker, o que permite os testes com Testcontainers (Sprints 3 e 4).
+# O runner do GitHub tem Docker, o que permite os testes com Testcontainers (a partir da Sprint 1).
 
 name: CI
 
@@ -47,7 +47,7 @@ jobs:
             exit 1
           fi
 
-          # Markdown fica de fora de proposito: README, ADR-002 e o relatorio da Sprint 0 citam o
+          # Markdown fica de fora de proposito: README, ADR-007 e o relatorio da Sprint 0 citam o
           # cabecalho PEM para explicar o formato PKCS#8 exigido pelo decoder do JWT. Citar o
           # cabecalho nao e vazar chave, e sem esta excecao a propria documentacao reprovaria o build.
           achados=$(git grep -nI -E -e '-----BEGIN (RSA |EC )?PRIVATE KEY-----' -- . \

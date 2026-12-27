@@ -1,50 +1,66 @@
-# Build unico para os tres servicos.
+# syntax=docker/dockerfile:1
 #
-# Por que um Dockerfile com tres targets, e nao um por servico: os tres modulos compartilham o
-# pom pai e quase todas as dependencias. Com targets, o BuildKit reaproveita o estagio "build"
-# entre as tres imagens e o download do Maven acontece uma vez, nao tres.
+# Build unico do monorepo Maven, com um alvo por servico (docs/roadmap.md, Sprint 1;
+# specs/001-autenticacao/research.md, R15). O docker-compose.yml escolhe o alvo de cada servico:
 #
-# O avaliador nao precisa de Java nem de Maven na maquina: a compilacao acontece aqui dentro
-# (F6, FR-001).
+#   docker build --target scheduling   -t hospital/scheduling-service   .
+#   docker build --target history      -t hospital/history-service      .
+#   docker build --target notification -t hospital/notification-service .
+#
+# Nenhuma chave entra na imagem: certs/ esta no .dockerignore, e o par RSA e montado por volume
+# em tempo de execucao (constituicao, Principio III).
 
-# ---------------------------------------------------------------------------- build
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /build
+# ------------------------------------------------------------------ fontes comuns
 
-# Os poms primeiro, sozinhos: enquanto nenhuma dependencia mudar, esta camada fica em cache e
-# o rebuild depois de uma alteracao de codigo nao baixa nada de novo.
-COPY pom.xml ./
-COPY agendamento-service/pom.xml agendamento-service/
-COPY notificacao-service/pom.xml notificacao-service/
-COPY historico-service/pom.xml historico-service/
-RUN mvn -B -ntp -DskipTests dependency:go-offline || true
+FROM eclipse-temurin:21-jdk AS sources
+WORKDIR /workspace
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
+COPY scheduling-service/pom.xml scheduling-service/
+COPY history-service/pom.xml history-service/
+COPY notification-service/pom.xml notification-service/
+COPY scheduling-service/src/ scheduling-service/src/
+COPY history-service/src/ history-service/src/
+COPY notification-service/src/ notification-service/src/
+# Garante final de linha LF e permissao de execucao, mesmo vindo de um checkout no Windows.
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 
-COPY agendamento-service/src agendamento-service/src
-COPY notificacao-service/src notificacao-service/src
-COPY historico-service/src historico-service/src
+# ------------------------------------------------------------------ compilacao por servico
+# Os testes rodam no CI e em ./mvnw verify; a imagem so empacota.
 
-# Testes nao rodam aqui: os de integracao precisam de Docker (Testcontainers), o que exigiria
-# Docker dentro do Docker. A verificacao `mvn verify` roda na integracao continua
-# (.github/workflows/ci.yml) e na maquina do desenvolvedor.
-RUN mvn -B -ntp -DskipTests package
+FROM sources AS build-scheduling
+RUN --mount=type=cache,target=/root/.m2 \
+    ./mvnw -B -ntp -pl scheduling-service -am package -DskipTests \
+ && cp scheduling-service/target/scheduling-service-*.jar /workspace/app.jar
 
-# ------------------------------------------------------------------------- runtime base
+FROM sources AS build-history
+RUN --mount=type=cache,target=/root/.m2 \
+    ./mvnw -B -ntp -pl history-service -am package -DskipTests \
+ && cp history-service/target/history-service-*.jar /workspace/app.jar
+
+FROM sources AS build-notification
+RUN --mount=type=cache,target=/root/.m2 \
+    ./mvnw -B -ntp -pl notification-service -am package -DskipTests \
+ && cp notification-service/target/notification-service-*.jar /workspace/app.jar
+
+# ------------------------------------------------------------------ base de execucao
+
 FROM eclipse-temurin:21-jre AS runtime
+RUN groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /app
-# Usuario sem privilegio: nenhum servico precisa de root para rodar.
-RUN groupadd --system hospital && useradd --system --gid hospital hospital \
-    && mkdir -p /app/certs && chown -R hospital:hospital /app
-USER hospital
-EXPOSE 8080
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+USER app
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
 
-# ------------------------------------------------------------------------- um target por servico
-FROM runtime AS agendamento-service
-COPY --from=build /build/agendamento-service/target/agendamento-service-*.jar /app/app.jar
+# ------------------------------------------------------------------ alvos
 
-FROM runtime AS notificacao-service
-COPY --from=build /build/notificacao-service/target/notificacao-service-*.jar /app/app.jar
+FROM runtime AS scheduling
+COPY --from=build-scheduling --chown=app:app /workspace/app.jar /app/app.jar
+EXPOSE 8081
 
-FROM runtime AS historico-service
-COPY --from=build /build/historico-service/target/historico-service-*.jar /app/app.jar
+FROM runtime AS history
+COPY --from=build-history --chown=app:app /workspace/app.jar /app/app.jar
+EXPOSE 8083
+
+FROM runtime AS notification
+COPY --from=build-notification --chown=app:app /workspace/app.jar /app/app.jar
+EXPOSE 8082

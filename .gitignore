@@ -12,6 +12,10 @@
 certs/*
 !certs/.gitkeep
 
+### Material do curso com marca d'agua pessoal (F6 FR-013, auditoria 5.1) ###
+# Os e-books ficam na maquina local; o indice em docs/referencias/README.md aponta cada um.
+docs/referencias/aulas/
+
 ### Maven ###
 target/
 !.mvn/wrapper/maven-wrapper.jar
@@ -63,3 +67,6 @@ logs/
 ### Python (ferramental de docs/db/tools) ###
 __pycache__/
 *.pyc
+
+# Relatorio do Newman: tem tokens do ambiente local (postman/tools/run.sh)
+postman/results/

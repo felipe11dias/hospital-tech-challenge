@@ -1,7 +1,7 @@
 # Specification Quality Checklist: F4 — Notificar o paciente
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-23
+**Created**: 2026-12-16 · **Constituição**: 2.0.0
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -22,6 +22,12 @@
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
 
+## Traceability
+
+- [x] Every requirement of the challenge statement covered by this feature maps to at least one FR
+- [x] Every decision the spec relies on points to its ADR
+- [x] Every lesson cited points to the e-book and page in `docs/referencias`
+
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria
@@ -31,8 +37,12 @@
 
 ## Notes
 
-- Validação executada em 2026-11-23, iteração 1, sem itens reprovados.
-- Nenhum marcador [NEEDS CLARIFICATION] permaneceu: janela de 24 horas, periodicidade de 1 minuto e canal e-mail foram fixados em Assumptions.
-- A spec evita nomear broker, biblioteca e cliente SMTP; fala em 'anúncios', 'fila principal' e 'área de mensagens com problema'. Os nomes concretos são do plan.md.
-- Itens marcados incompletos exigiriam atualização da spec antes de `/speckit-clarify` ou
-  `/speckit-plan`. Como todos passaram, esta spec está liberada para `/speckit-plan`.
+- Validado em 2026-12-16 contra a constituição 2.0.0, sem itens reprovados.
+- Todo critério de aceite tem código (CA1, CA2, ...), que é o prefixo do nome do teste
+  (`F<n>_CA<m>_descricaoCurta`, Princípio II).
+- A linha "Serviço" no cabeçalho diz onde a funcionalidade vive; não é detalhe de implementação,
+  é a fronteira do ADR-001.
+- As seções "Rastreabilidade com o enunciado" e "Referências" ligam a spec ao enunciado, aos
+  ADRs e às aulas; citar uma aula ou uma norma não prescreve implementação.
+- FR-007 exige a reserva da notificação antes do envio, como a entidade descreve (status ENVIANDO).
+- O canal das notificações confirma cada mensagem e desvia a que falha para a fila de mensagens mortas sem bloquear as demais (FR-009, FR-010), por isso é o RabbitMQ (ADR-006).

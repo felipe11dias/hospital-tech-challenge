@@ -1,17 +1,73 @@
-# Ambiente local completo do Tech Challenge Fase 3.
+# Ambiente local do Tech Challenge Fase 3.
 #
-# `docker compose up --build` sobe: 3 servicos e 3 bancos — um por servico, conforme o Principio
-# IV da constituicao: PostgreSQL no agendamento e no historico, MongoDB na notificacao (ADR-012).
-# Mais RabbitMQ com painel e Mailpit como SMTP de teste.
+# Sobe os tres servicos, construidos pelo Dockerfile (um alvo por servico), e a infraestrutura:
 #
-# Unico passo manual antes: gerar o par de chaves RSA (ver README). A chave privada entra por
-# volume e nunca e versionada (Principio III).
+#   - scheduling-service   (:8081)  REST, emite o JWT       — recebe so a chave privada
+#   - notification-service (:8082)  sem API de negocio      — nenhuma chave
+#   - history-service      (:8083)  GraphQL, verifica o JWT — recebe so a chave publica
+#
+#   - db-scheduling   (PostgreSQL)  banco do scheduling-service   — so ele le e escreve
+#   - db-history      (PostgreSQL)  banco do history-service      — so ele le e escreve
+#   - db-notification (MongoDB)     banco do notification-service — so ele le e escreve
+#   - Kafka (KRaft) e a sua interface web: canal do historico (ADR-006)
+#   - RabbitMQ com painel: canal das notificacoes (ADR-006)
+#   - Mailpit, SMTP de teste com caixa de entrada web
+#
+# Um banco por servico, em container proprio, e nenhum servico tem a credencial do banco de
+# outro (Principio IV da constituicao, ADR-015). O par RSA do JWT e gerado com o OpenSSL em
+# certs/ (README) e montado por volume, somente leitura (Principio III). Sem o arquivo, o servico
+# nao sobe; no Linux o proprio compose recusa (create_host_path: false), mas o Docker Desktop no
+# Windows cria uma pasta vazia no lugar, que deve ser apagada depois de gerar as chaves.
+# Os servicos rodam no perfil local, que libera o Actuator e a documentacao.
 
 name: hospital-tech-challenge
 
 services:
 
   # ------------------------------------------------------------------ infraestrutura
+
+  # Canal do historico (ADR-006): topico compactado, chave appointmentId, um broker
+  # em modo KRaft (sem ZooKeeper). O topico e o DLT sao criados pelos servicos.
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: hospital-kafka
+    ports:
+      - "9092:9092"      # cliente, a partir da maquina local
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    networks: [hospital]
+
+  # Interface web do Kafka: onde o avaliador ve o topico e o DLT (F6 FR-004).
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    container_name: hospital-kafka-ui
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: hospital
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [hospital]
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -37,37 +93,37 @@ services:
       - "8025:8025"      # caixa de entrada web: onde a confirmacao e o lembrete aparecem
     networks: [hospital]
 
-  db-agendamento:
+  db-scheduling:
     image: postgres:16
-    container_name: hospital-db-agendamento
+    container_name: hospital-db-scheduling
     environment:
-      POSTGRES_DB: agendamento
+      POSTGRES_DB: scheduling
       POSTGRES_USER: ${DB_USER:-app}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
     ports:
       - "5433:5432"
     volumes:
-      - db-agendamento-data:/var/lib/postgresql/data
+      - db-scheduling-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d agendamento"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d scheduling"]
       interval: 5s
       timeout: 5s
       retries: 12
     networks: [hospital]
 
-  # Unico banco nao relacional do projeto (ADR-012): o servico de notificacoes
+  # Unico banco nao relacional do projeto (ADR-015): o servico de notificacoes
   # nunca faz juncao, e a idempotencia dele cabe na chave do documento.
-  db-notificacao:
+  db-notification:
     image: mongo:8
-    container_name: hospital-db-notificacao
+    container_name: hospital-db-notification
     environment:
-      MONGO_INITDB_DATABASE: notificacao
+      MONGO_INITDB_DATABASE: notification
       MONGO_INITDB_ROOT_USERNAME: ${DB_USER:-app}
       MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD:-app}
     ports:
       - "27017:27017"
     volumes:
-      - db-notificacao-data:/data/db
+      - db-notification-data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -75,19 +131,19 @@ services:
       retries: 12
     networks: [hospital]
 
-  db-historico:
+  db-history:
     image: postgres:16
-    container_name: hospital-db-historico
+    container_name: hospital-db-history
     environment:
-      POSTGRES_DB: historico
+      POSTGRES_DB: history
       POSTGRES_USER: ${DB_USER:-app}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
     ports:
       - "5435:5432"
     volumes:
-      - db-historico-data:/var/lib/postgresql/data
+      - db-history-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d historico"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d history"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -95,58 +151,60 @@ services:
 
   # ------------------------------------------------------------------ servicos
 
-  agendamento-service:
+  # Escritor das consultas e emissor do JWT (ADR-001, ADR-007).
+  scheduling:
     build:
       context: .
-      dockerfile: Dockerfile
-      target: agendamento-service
-    container_name: hospital-agendamento
+      target: scheduling
+    image: hospital/scheduling-service
+    container_name: hospital-scheduling
     ports:
-      - "8081:8080"
+      - "8081:8081"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db-agendamento:5432/agendamento
       SPRING_PROFILES_ACTIVE: local
-      SPRING_DATASOURCE_USERNAME: ${DB_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-app}
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      # A partir do Sprint 1: par de chaves RSA montado em /app/certs (ver README).
-      JWT_PUBLIC_KEY: file:/app/certs/public.pem
-      JWT_PRIVATE_KEY: file:/app/certs/private.pem
+      DB_URL: jdbc:postgresql://db-scheduling:5432/scheduling
+      DB_USER: ${DB_USER:-app}
+      DB_PASSWORD: ${DB_PASSWORD:-app}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      JWT_PRIVATE_KEY: file:/run/secrets/jwt/private.pem
     volumes:
-      - ./certs:/app/certs:ro
+      - type: bind
+        source: ${JWT_PRIVATE_KEY_FILE:-./certs/private.pem}
+        target: /run/secrets/jwt/private.pem
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
-      db-agendamento:
+      db-scheduling:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-    healthcheck:
-      # A imagem JRE nao traz curl; /dev/tcp do bash confirma que a porta esta aceitando conexao.
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8080'"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 90s
     networks: [hospital]
 
-  notificacao-service:
+  # Sem API de negocio: consome o RabbitMQ, grava no MongoDB e envia pelo Mailpit (ADR-004).
+  notification:
     build:
       context: .
-      dockerfile: Dockerfile
-      target: notificacao-service
-    container_name: hospital-notificacao
+      target: notification
+    image: hospital/notification-service
+    container_name: hospital-notification
     ports:
-      - "8082:8080"
+      - "8082:8082"
     environment:
-      SPRING_DATA_MONGODB_URI: mongodb://${DB_USER:-app}:${DB_PASSWORD:-app}@db-notificacao:27017/notificacao?authSource=admin
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      SPRING_MAIL_HOST: mailpit
-      SPRING_MAIL_PORT: "1025"
+      SPRING_PROFILES_ACTIVE: local
+      MONGODB_URI: mongodb://${DB_USER:-app}:${DB_PASSWORD:-app}@db-notification:27017/notification?authSource=admin
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
     depends_on:
-      db-notificacao:
+      db-notification:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
@@ -154,29 +212,33 @@ services:
         condition: service_started
     networks: [hospital]
 
-  historico-service:
+  # Leitura via GraphQL; verifica o JWT so com a chave publica (ADR-003, F1 FR-011).
+  history:
     build:
       context: .
-      dockerfile: Dockerfile
-      target: historico-service
-    container_name: hospital-historico
+      target: history
+    image: hospital/history-service
+    container_name: hospital-history
     ports:
-      - "8083:8080"
+      - "8083:8083"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db-historico:5432/historico
-      SPRING_DATASOURCE_USERNAME: ${DB_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-app}
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
-      # O historico so verifica o token: chave publica basta (ADR-002).
-      JWT_PUBLIC_KEY: file:/app/certs/public.pem
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: jdbc:postgresql://db-history:5432/history
+      DB_USER: ${DB_USER:-app}
+      DB_PASSWORD: ${DB_PASSWORD:-app}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_PUBLIC_KEY: file:/run/secrets/jwt/public.pem
     volumes:
-      - ./certs:/app/certs:ro
+      - type: bind
+        source: ${JWT_PUBLIC_KEY_FILE:-./certs/public.pem}
+        target: /run/secrets/jwt/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
-      db-historico:
+      db-history:
         condition: service_healthy
-      rabbitmq:
+      kafka:
         condition: service_healthy
     networks: [hospital]
 
@@ -185,6 +247,7 @@ networks:
     driver: bridge
 
 volumes:
-  db-agendamento-data:
-  db-notificacao-data:
-  db-historico-data:
+  kafka-data:
+  db-scheduling-data:
+  db-notification-data:
+  db-history-data:

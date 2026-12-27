@@ -1,7 +1,7 @@
-# Specification Quality Checklist: F3 — Modificar consulta
+# Specification Quality Checklist: F3 — Modificar consulta e registrar atendimento
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-23
+**Created**: 2026-12-16 · **Constituição**: 2.0.0
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -22,6 +22,12 @@
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
 
+## Traceability
+
+- [x] Every requirement of the challenge statement covered by this feature maps to at least one FR
+- [x] Every decision the spec relies on points to its ADR
+- [x] Every lesson cited points to the e-book and page in `docs/referencias`
+
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria
@@ -31,8 +37,13 @@
 
 ## Notes
 
-- Validação executada em 2026-11-23, iteração 1, sem itens reprovados.
-- Nenhum marcador [NEEDS CLARIFICATION] permaneceu: a leitura de 'editar o histórico' (exclusivo do médico) está em Assumptions e tem ADR-006 correspondente.
-- FR-013 fixa as transições de status permitidas — é regra de negócio observável, não detalhe de implementação.
-- Itens marcados incompletos exigiriam atualização da spec antes de `/speckit-clarify` ou
-  `/speckit-plan`. Como todos passaram, esta spec está liberada para `/speckit-plan`.
+- Validado em 2026-12-16 contra a constituição 2.0.0, sem itens reprovados.
+- Todo critério de aceite tem código (CA1, CA2, ...), que é o prefixo do nome do teste
+  (`F<n>_CA<m>_descricaoCurta`, Princípio II).
+- A linha "Serviço" no cabeçalho diz onde a funcionalidade vive; não é detalhe de implementação,
+  é a fronteira do ADR-001.
+- As seções "Rastreabilidade com o enunciado" e "Referências" ligam a spec ao enunciado, aos
+  ADRs e às aulas; citar uma aula ou uma norma não prescreve implementação.
+- O registro do atendimento fica no agendamento e chega ao histórico pelo anúncio (ADR-011 e ADR-014).
+- CA6 é o critério citado pelo ADR-011 (enfermeiro não registra atendimento).
+- FR-015: toda edição informa a versão que altera; a falta dela é recusada (CA17).
