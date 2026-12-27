@@ -236,8 +236,8 @@ foi resolvida na Sprint 1 ([relatório](sprints/sprint-1-relatorio.md#3-ensaio-d
 | Item | Origem | Resolver em | Como |
 | --- | --- | --- | --- |
 | REST no agendamento e uso dos dois brokers frente ao enunciado | [ADR-005](adr/ADR-005-rest-no-agendamento-graphql-no-historico.md), [ADR-006](adr/ADR-006-kafka-no-historico-rabbitmq-nas-notificacoes.md) | antes da Sprint 2 | Confirmar com o professor (lives ou Discord) |
-| Varredura concorrente da caixa de saída com mais de uma instância | [DAS do agendamento 7](DAS/DAS-agendamento.md#7-riscos-e-pontos-de-atenção) | Sprint 2 | Decidir se reserva as linhas com `FOR UPDATE SKIP LOCKED` |
-| Anúncio grande por causa das observações clínicas | idem | Sprint 2 | Limite de tamanho na validação do atendimento |
+| Varredura concorrente da caixa de saída com mais de uma instância | [DAS do agendamento 7](DAS/DAS-agendamento.md#7-riscos-e-pontos-de-atenção) | Sprint 2 | Linhas reservadas com `FOR UPDATE SKIP LOCKED` |
+| Anúncio grande por causa das observações clínicas | idem | Sprint 2 | Limite de 4000 caracteres nas observações |
 | Mongock com o Spring Data da geração 4 | [DAS das notificações 7](DAS/DAS-notificacoes.md#7-riscos-e-pontos-de-atenção) | Sprint 3 | Provar com Testcontainers; se falhar, `MongoTemplate` num `ApplicationRunner` e um ADR novo |
 | Notificação presa em `SENDING` se o serviço cair após o envio | idem | Sprint 3 | Escolher entre perder ou duplicar um aviso raro |
 | Retenção de dados pessoais no tópico e nas notificações | [DAS do sistema 8](DAS/DAS-sistema-distribuido.md#8-riscos-e-pontos-de-atenção) | A definir com stakeholders | — |
@@ -266,8 +266,8 @@ Emitido pelo agendamento, assinado com RS256, validade de 1 hora
 | `POST /api/v1/appointments` | agendar | DOCTOR, NURSE | 201 + `Location` + `ETag` | F2 |
 | `GET /api/v1/appointments/{id}` | ler uma consulta | DOCTOR, NURSE | 200 + `ETag` | F2 |
 | `PATCH /api/v1/appointments/{id}` | remarcar e/ou trocar o médico | DOCTOR, NURSE | 200 + `ETag` | F3 |
-| `POST /api/v1/appointments/{id}/cancelamento` | cancelar | DOCTOR, NURSE | 200 + `ETag` | F3 |
-| `POST /api/v1/appointments/{id}/atendimento` | registrar atendimento | DOCTOR | 200 + `ETag` | F3 |
+| `POST /api/v1/appointments/{id}/cancellation` | cancelar | DOCTOR, NURSE | 200 + `ETag` | F3 |
+| `POST /api/v1/appointments/{id}/encounter` | registrar atendimento | DOCTOR | 200 + `ETag` | F3 |
 
 As três operações sobre consulta existente exigem `If-Match: "<version>"`.
 
@@ -301,7 +301,7 @@ POST /api/v1/appointments
 Authorization: Bearer <token>
 Content-Type: application/json
 
-{ "patientId": "3a7e…", "doctorId": "c42b…", "scheduledAt": "2026-12-20T14:30:00-03:00", "motivo": "Retorno" }
+{ "patientId": "3a7e…", "doctorId": "c42b…", "scheduledAt": "2026-12-20T14:30:00-03:00", "reason": "Retorno" }
 ```
 
 ```http
@@ -446,17 +446,19 @@ Fechamento: [relatório da Sprint 1](sprints/sprint-1-relatorio.md).
 
 ### Sprint 2 — Agendamento REST (F2, F3)
 
+[Relatório de implementação e testes](sprints/sprint-2-relatorio.md)
+
 Objetivo: médicos e enfermeiros criam e alteram consultas pela API REST, com as regras no domínio.
 
 - [ ] Confirmar com o professor a leitura do ADR-005 e o uso dos dois brokers ([riscos](#riscos-e-pendências))
-- [ ] `plan.md` e `tasks.md` de F2 e F3
-- [ ] Domínio `Appointment` com transições (FR-013 da F3) e `Encounter` no mesmo agregado ([ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md)); exceções de domínio; limite de tamanho das observações
-- [ ] Use cases `ScheduleAppointment`, `FindAppointment`, `RescheduleAppointment`, `CancelAppointment`, `RecordEncounter`
-- [ ] `V2__appointment_and_encounter.sql` com índice único parcial da RN2; `V3__published_event.sql` com `published_event` e `event_delivery`
-- [ ] Caixa de saída: anúncio e entregas por canal na mesma unidade; publicação após o commit; uma varredura por canal a cada 5 s, lote de até 100; decidir `FOR UPDATE SKIP LOCKED`
-- [ ] Publicadores `AnnouncementPublisherKafka` (`infrastructure.messaging.kafka`, chave `appointmentId`, com teste que confere a chave) e `AnnouncementPublisherRabbit` (`infrastructure.messaging.rabbitmq`)
-- [ ] `AppointmentRestController` com `@PreAuthorize`, `ETag`/`If-Match`, `ProblemDetail` e springdoc
-- [ ] Testes de unidade do domínio e dos use cases sem Spring; MockMvc por perfil; Testcontainers para a persistência
+- [x] `plan.md` e `tasks.md` de F2 e F3
+- [x] Domínio `Appointment` com transições (FR-013 da F3) e `Encounter` no mesmo agregado ([ADR-014](adr/ADR-014-notificacao-tipada-e-atendimento-em-tabela-propria.md)); exceções de domínio; limite de tamanho das observações
+- [x] Use cases `ScheduleAppointment`, `FindAppointment`, `RescheduleAppointment`, `CancelAppointment`, `RecordEncounter`
+- [x] `V2__appointment_and_encounter.sql` com índice único parcial da RN2; `V3__published_event.sql` com `published_event` e `event_delivery`
+- [x] Caixa de saída: anúncio e entregas por canal na mesma unidade; publicação após o commit; uma varredura por canal a cada 5 s, lote de até 100 com `FOR UPDATE SKIP LOCKED`
+- [x] Publicadores `AnnouncementPublisherKafka` (`infrastructure.messaging.kafka`, chave `appointmentId`, com teste que confere a chave) e `AnnouncementPublisherRabbit` (`infrastructure.messaging.rabbitmq`)
+- [x] `AppointmentRestController` com `@PreAuthorize`, `ETag`/`If-Match`, `ProblemDetail` e springdoc
+- [x] Testes de unidade do domínio e dos use cases sem Spring; MockMvc por perfil; Testcontainers para a persistência
 
 Pronto quando: F2 e F3 passam, a matriz de permissões do agendamento está coberta e o Swagger UI
 mostra as seis operações.
@@ -542,7 +544,7 @@ Exemplo:
 ```java
 @Test
 void F3_CA6_nurseCannotRecordEncounter() throws Exception {
-    mvc.perform(post("/api/v1/appointments/{id}/atendimento", appointmentId)
+    mvc.perform(post("/api/v1/appointments/{id}/encounter", appointmentId)
             .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_NURSE")))
             .header("If-Match", "\"1\"")
             .contentType(APPLICATION_JSON)
