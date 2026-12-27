@@ -1350,7 +1350,7 @@
                   "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
                   "pm.test(\"ETag representa a versão\", () => pm.expect(pm.response.headers.get(\"ETag\")).to.eql(JSON.stringify(String(body.version))));",
-                  "pm.collectionVariables.set(\"etag\", pm.response.headers.get(\"ETag\"));",
+                  "pm.environment.set(\"etag\", pm.response.headers.get(\"ETag\"));",
                   "pm.test(\"Location identifica a consulta\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/appointments/\" + body.id));",
                   "pm.collectionVariables.set(\"sprintAppointmentId\",body.id);"
                 ]
@@ -1384,7 +1384,7 @@
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
                   "pm.test(\"ETag representa a versão\", () => pm.expect(pm.response.headers.get(\"ETag\")).to.eql(JSON.stringify(String(body.version))));",
-                  "pm.collectionVariables.set(\"etag\", pm.response.headers.get(\"ETag\"));"
+                  "pm.environment.set(\"etag\", pm.response.headers.get(\"ETag\"));"
                 ]
               }
             }
@@ -1585,7 +1585,7 @@
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
                   "pm.test(\"ETag representa a versão\", () => pm.expect(pm.response.headers.get(\"ETag\")).to.eql(JSON.stringify(String(body.version))));",
-                  "pm.collectionVariables.set(\"etag\", pm.response.headers.get(\"ETag\"));"
+                  "pm.environment.set(\"etag\", pm.response.headers.get(\"ETag\"));"
                 ]
               }
             }
@@ -1759,7 +1759,7 @@
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
                   "pm.test(\"ETag representa a versão\", () => pm.expect(pm.response.headers.get(\"ETag\")).to.eql(JSON.stringify(String(body.version))));",
-                  "pm.collectionVariables.set(\"etag\", pm.response.headers.get(\"ETag\"));"
+                  "pm.environment.set(\"etag\", pm.response.headers.get(\"ETag\"));"
                 ]
               }
             }
@@ -1843,7 +1843,7 @@
                   "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
                   "pm.test(\"ETag representa a versão\", () => pm.expect(pm.response.headers.get(\"ETag\")).to.eql(JSON.stringify(String(body.version))));",
-                  "pm.collectionVariables.set(\"etag\", pm.response.headers.get(\"ETag\"));",
+                  "pm.environment.set(\"etag\", pm.response.headers.get(\"ETag\"));",
                   "pm.test(\"Location identifica a consulta\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/appointments/\" + body.id));",
                   "pm.collectionVariables.set(\"sprintAppointmentId\",body.id);"
                 ]
@@ -1933,7 +1933,7 @@
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
                   "pm.test(\"ETag representa a versão\", () => pm.expect(pm.response.headers.get(\"ETag\")).to.eql(JSON.stringify(String(body.version))));",
-                  "pm.collectionVariables.set(\"etag\", pm.response.headers.get(\"ETag\"));"
+                  "pm.environment.set(\"etag\", pm.response.headers.get(\"ETag\"));"
                 ]
               }
             }

@@ -17,7 +17,7 @@ A camada REST usa as permissões da F1 e extrai a autoria do JWT. O controlador 
 
 ## Verificação
 
-O [build da implementação](https://github.com/felipe11dias/hospital-tech-challenge/actions/runs/52159786115) executou 229 testes sem falhas ou omissões. Foram 187 no agendamento, 27 nas notificações e 15 no histórico.
+O [build da implementação](https://github.com/felipe11dias/hospital-tech-challenge/actions/runs/52159786115) executou 229 testes sem falhas ou omissões. Foram 187 no agendamento, 27 no histórico e 15 nas notificações.
 
 - AppointmentIT cobre F2_CA1 a F2_CA15, F3_CA1 a F3_CA17, concorrência de criação e as seis operações do OpenAPI.
 - BrokerDeliveryIT cria os destinos de teste e confirma o mesmo conteúdo nos dois brokers. AnnouncementPublisherKafkaTest confere a chave e os cabeçalhos.

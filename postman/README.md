@@ -6,7 +6,7 @@ print de cada resposta. A pasta é mantida a cada sprint
 cada situação também tem um teste automatizado no build
 ([ADR-016](../docs/adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)).
 
-**Sprint 2.** São 56 requisições. Rode a pasta 0 e depois a pasta 7 na ordem. A pasta 7 gera horários futuros e guarda sprintAppointmentId e etag na collection. Os cenários 12, 22 e 32 usam o identificador inexistente do ambiente. A execução da Sprint 2 validou 28 requisições e 74 verificações do agendamento, incluindo a autenticação.
+**Sprint 2.** São 56 requisições. Rode a pasta 0 e depois a pasta 7 na ordem. A pasta 7 gera horários futuros e guarda sprintAppointmentId na collection e etag no ambiente. Os cenários 12, 22 e 32 usam o identificador inexistente do ambiente. A execução da Sprint 2 validou 28 requisições e 74 verificações do agendamento, incluindo a autenticação.
 
 | Arquivo | Conteúdo |
 | --- | --- |
