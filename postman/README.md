@@ -6,9 +6,7 @@ print de cada resposta. A pasta é mantida a cada sprint
 cada situação também tem um teste automatizado no build
 ([ADR-016](../docs/adr/ADR-016-suite-de-testes-completa-ao-fim-de-cada-sprint.md)).
 
-**Estado: Sprint 1.** 34 requisições e 122 verificações, todas verdes. Cobrem a emissão e a
-verificação do token (F1) e o Actuator e a documentação dos três serviços. As consultas (F2 e
-F3, Sprint 2) e o GraphQL do histórico (F5, Sprint 4) entram nas próximas sprints.
+**Sprint 2.** São 56 requisições. Rode a pasta 0 e depois a pasta 7 na ordem. A pasta 7 gera horários futuros e guarda sprintAppointmentId na collection e etag no ambiente. Os cenários 12, 22 e 32 usam o identificador inexistente do ambiente. A execução da Sprint 2 validou 28 requisições e 74 verificações do agendamento, incluindo a autenticação.
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -43,7 +41,7 @@ Pela linha de comando, com o Newman (a CLI oficial do Postman, baixada pelo `npx
 sh postman/tools/run.sh
 ```
 
-O script gera o token expirado, prepara e remove o dado inconsistente, roda as 34 requisições e
+O script gera o token expirado, prepara e remove o dado inconsistente, roda as 56 requisições e
 grava o relatório em `postman/results/newman.json`, fora do Git porque contém tokens. Para
 refazer os prints a partir desse relatório (exige o Edge ou o Chrome):
 
@@ -56,10 +54,11 @@ python postman/tools/generate-prints.py
 | Pasta | Requisições | Situações |
 | --- | --- | --- |
 | 0. Autenticação | 01 a 03 | Token de cada perfil: claims, validade de 1 hora, `patientId` só para a paciente (F1 CA1, CA2, CA5, CA6) |
-| 1. Médico, 2. Enfermeiro, 3. Paciente | 11 a 32 | O token de cada perfil passa pela verificação do histórico (só chave pública, CA10) e do agendamento. As rotas ainda não existem, então a resposta é 404 |
+| 1. Médico, 2. Enfermeiro, 3. Paciente | 11 a 32 | O token de cada perfil passa pela verificação do histórico (só chave pública, CA10) e do agendamento. No agendamento, profissionais recebem 404 para o id inexistente e a paciente recebe 403 |
 | 4. Cenários negativos | 41 a 53 | Senha errada e usuário inexistente com a mesma resposta (CA3, CA4); sem credenciais; Bearer na rota do token; `GET` na rota do token (405); sem token, token adulterado, de outra chave e expirado nos dois serviços (CA7 a CA9) |
 | 5. Dados inconsistentes | 55 | Usuário com cadastro de outro tipo que o do perfil: 500 `inconsistent-data` (FR-013) |
 | 6. Operação (perfil local) | 61 a 71 | Health, info e prometheus dos três serviços; OpenAPI e Swagger UI do agendamento |
+| 7. Agendamento REST | 72 a 93 | Criação, leitura, remarcação, cancelamento e atendimento, incluindo erros 412 e 428 |
 
 ## Situações que ainda não se alcançam por HTTP
 
@@ -67,7 +66,6 @@ Estas situações estão provadas no build. Elas entram na collection quando hou
 
 | Situação | Prova no build | Entra na collection |
 | --- | --- | --- |
-| Perfil sem permissão recebe 403 (CA11 a CA13) | `PermissionsTest`, `ProblemDetailAccessDeniedHandlerTest` | Sprint 2, com as rotas de consulta |
 | Agendamento sem chave privada e histórico sem chave pública não sobem | `ContextWithoutPrivateKeyIT`, `ContextWithoutPublicKeyIT` | Não é resposta HTTP: o serviço nem sobe |
 | Segundo perfil para o mesmo usuário recusado pelo banco (CA14) | `SingleRoleIT` | Não é resposta HTTP: restrição do banco |
 | Fora do perfil `local`, o Actuator exige token | `SchedulingServiceApplicationIT`, `HistoryServiceApplicationIT` | Não se aplica: o compose usa o perfil `local` |

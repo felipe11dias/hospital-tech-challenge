@@ -67,6 +67,19 @@ public class ProblemDetailAdvice extends ResponseEntityExceptionHandler {
                 "O cadastro deste usuário está incompleto. Procure o administrador.");
     }
 
+    @ExceptionHandler(br.com.fiap.hospital.scheduling.domain.exception.AppointmentException.class)
+    ProblemDetail appointment(br.com.fiap.hospital.scheduling.domain.exception.AppointmentException error) {
+        String detail = error.getMessage();
+        return switch (error.kind()) {
+            case INVALID -> problem(HttpStatus.BAD_REQUEST, "validation", "Dados inválidos", detail);
+            case NOT_FOUND -> problem(HttpStatus.NOT_FOUND, "not-found", "Recurso não encontrado", detail);
+            case CONFLICT -> problem(HttpStatus.CONFLICT, "schedule-conflict", "Conflito de agenda", detail);
+            case STALE -> problem(HttpStatus.PRECONDITION_FAILED, "stale-version", "Versão desatualizada", detail);
+            case TRANSITION -> problem(HttpStatus.UNPROCESSABLE_CONTENT, "invalid-transition", "Transição inválida", detail);
+            case REQUIRED -> problem(HttpStatus.PRECONDITION_REQUIRED, "version-required", "Versão obrigatória", detail);
+        };
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpectedError(Exception exception) {
         LOG.error("Erro inesperado na API", exception);

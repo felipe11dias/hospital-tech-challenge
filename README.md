@@ -15,18 +15,7 @@ produção antes da especificação e do plano que ela implementa. A governança
 [`.specify/memory/constitution.md`](.specify/memory/constitution.md), as especificações em
 [`specs/`](specs/constitution.md) e o plano em [`docs/roadmap.md`](docs/roadmap.md).
 
-> **Estado atual: Sprint 1 (segurança, F1) concluída em 2026-12-19.** O agendamento emite o
-> token JWT RS256 para os três perfis, o histórico o verifica só com a chave pública, e os três
-> serviços sobem no `docker compose` com os bancos e os dois brokers. O build roda os testes
-> `F1_CA1` a `F1_CA14` e 57 regras ArchUnit. A [collection do Postman](postman/README.md) cobre
-> cada situação dos endpoints de hoje, com um print de cada resposta, e a
-> [aderência ao enunciado](docs/auditoria/aderencia-ao-enunciado.md) diz o que já está atendido.
-> Consultas (F2, F3) chegam na Sprint 2. A Sprint 0
-> entregou a documentação — constituição 2.0.0, 15 ADRs, specs F1 a F6, roadmap, arquitetura e DAS
-> por serviço, diagramas C4, modelo de dados e as [referências](docs/referencias/README.md) —, e a
-> conferência da concepção está na [auditoria](docs/auditoria/auditoria-da-concepcao.md).
-> Relatórios: [Sprint 0](docs/sprints/sprint-0-relatorio.md) e
-> [Sprint 1](docs/sprints/sprint-1-relatorio.md).
+> **Sprint 2 — agendamento REST implementado.** A [collection](postman/README.md) permite agendar, remarcar, cancelar e registrar o atendimento com tokens da Sprint 1. O [relatório da Sprint 2](docs/sprints/sprint-2-relatorio.md) registra os testes, as decisões e o que ainda depende dos consumidores.
 
 ## 1. O que é o sistema e quais requisitos atende
 
@@ -199,8 +188,8 @@ Senha errada e usuário inexistente recebem a mesma resposta: `401` em `ProblemD
 | `POST /api/v1/appointments` | agendar | DOCTOR, NURSE |
 | `GET /api/v1/appointments/{id}` | ler uma consulta e a sua versão | DOCTOR, NURSE |
 | `PATCH /api/v1/appointments/{id}` | remarcar ou trocar o médico | DOCTOR, NURSE |
-| `POST /api/v1/appointments/{id}/cancelamento` | cancelar | DOCTOR, NURSE |
-| `POST /api/v1/appointments/{id}/atendimento` | registrar atendimento | DOCTOR |
+| `POST /api/v1/appointments/{id}/cancellation` | cancelar | DOCTOR, NURSE |
+| `POST /api/v1/appointments/{id}/encounter` | registrar atendimento | DOCTOR |
 
 Edições exigem `If-Match` com a versão (`ETag`) da consulta: versão desatualizada → 412,
 cabeçalho ausente → 428. Erros em `ProblemDetail` (RFC 9457). Documentação interativa no Swagger
@@ -318,7 +307,7 @@ O relatório do OWASP ZAP baseline entra na Sprint 6.
 | --- | --- | --- |
 | 0 | Concepção: referências, constituição, ADRs e DAS aceitos, specs, roadmap, esqueletos com ArchUnit, infraestrutura | **concluída** (2026-12-18) |
 | 1 | Segurança (F1), `Dockerfile` e serviços no compose | **concluída** (2026-12-19) |
-| 2 | Agendamento REST (F2, F3) | pendente |
+| 2 | Agendamento REST (F2, F3) | implementado, validação acadêmica pendente |
 | 3 | Mensageria e notificações (F4), com a resiliência do envio de e-mail | pendente |
 | 4 | Histórico GraphQL (F5) | pendente |
 | 5 | Resiliência e observabilidade: métricas, expurgo e reprocessamento | pendente |

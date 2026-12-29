@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,7 +28,7 @@ REPORT = ROOT / "postman" / "results" / "newman.json"
 PRINTS = ROOT / "postman" / "prints"
 WIDTH = 1180
 MAX_BODY_LINES = 64
-RESPONSE_HEADERS = ("content-type", "www-authenticate", "allow", "cache-control", "location")
+RESPONSE_HEADERS = ("content-type", "www-authenticate", "allow", "cache-control", "location", "etag")
 BROWSERS = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -113,7 +114,7 @@ body{margin:0;background:#eef1f5;font:14px/1.45 'Segoe UI',system-ui,sans-serif;
 .section h2{margin:0 0 6px;font-size:12px;color:#5b6b7c;text-transform:uppercase;letter-spacing:.06em}
 .line{font-family:Consolas,'Cascadia Mono',monospace;font-size:13px}
 .method{display:inline-block;min-width:52px;text-align:center;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:8px;color:#fff}
-.GET{background:#2f9e44}.POST{background:#e8890c}
+.GET{background:#2f9e44}.POST{background:#e8890c}.PATCH{background:#12659b}
 .status{display:inline-block;font-weight:700;border-radius:4px;padding:1px 8px;color:#fff;margin-right:10px}
 .s2{background:#2f9e44}.s4{background:#d9480f}.s5{background:#c92a2a}.s3{background:#1971c2}
 pre{margin:0;background:#f6f8fa;border:1px solid #e3e7ec;border-radius:6px;padding:10px;font:12.5px/1.4 Consolas,'Cascadia Mono',monospace;white-space:pre-wrap;word-break:break-all}
@@ -126,7 +127,7 @@ def card(execution: dict, folder: str, started_at: str) -> str:
     request, response = execution["request"], execution.get("response", {})
     method = request["method"]
     request_headers = [(h["key"], mask_authorization(h["value"]) if h["key"].lower() == "authorization" else h["value"])
-                       for h in request.get("header", []) if h["key"].lower() in ("authorization", "content-type")]
+                       for h in request.get("header", []) if h["key"].lower() in ("authorization", "content-type", "if-match")]
     request_body = request.get("body", {}).get("raw", "") if request.get("body") else ""
     body, _ = response_body(response)
     headers = [(h["key"], h["value"]) for h in response.get("header", []) if h["key"].lower() in RESPONSE_HEADERS]
@@ -165,7 +166,7 @@ def main() -> None:
     for old in PRINTS.glob("*.png"):
         old.unlink()
     index = ["| Print | Pasta | Cenário | Status | Verificações |", "| --- | --- | --- | --- | --- |"]
-    with tempfile.TemporaryDirectory() as temp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         for execution in executions:
             name = execution["item"]["name"]
             folder = folders.get(execution["item"]["id"], "")
@@ -174,9 +175,16 @@ def main() -> None:
             content = card(execution, folder, started_at)
             page.write_text(content, encoding="utf-8")
             subprocess.run([browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-                            f"--user-data-dir={Path(temp) / 'profile'}", f"--window-size={WIDTH},{height(content)}",
+                            f"--user-data-dir={Path(temp) / file_name.removesuffix('.png')}", f"--window-size={WIDTH},{height(content)}",
                             f"--screenshot={PRINTS / file_name}", page.as_uri()],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            # No Windows o processo inicial pode sair antes de o navegador terminar o PNG.
+            for _ in range(150):
+                if (PRINTS / file_name).is_file() and (PRINTS / file_name).read_bytes().endswith(b"IEND\xaeB`\x82"):
+                    break
+                time.sleep(0.1)
+            else:
+                raise RuntimeError(f"Print ausente: {file_name}")
             failures = sum(1 for a in execution.get("assertions", []) if a.get("error"))
             total = len(execution.get("assertions", []))
             code = execution.get("response", {}).get("code", "?")

@@ -77,7 +77,8 @@ class RouteProtectionIT {
 
     @Test
     void validTokenPassesTheFilter() throws Exception {
-        for (String token : new String[] {TestTokens.doctor(), TestTokens.nurse(), TestTokens.patient()}) {
+        assertThat(get(TestTokens.patient()).statusCode()).isEqualTo(403);
+        for (String token : new String[] {TestTokens.doctor(), TestTokens.nurse()}) {
             assertThat(get(token).statusCode()).isNotIn(401, 403);
         }
     }

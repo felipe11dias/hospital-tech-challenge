@@ -1,6 +1,6 @@
 # Prints da collection
 
-Gerados por `postman/tools/generate-prints.py` a partir da execução real da collection em 2026-12-20 04:00 UTC. Um print por requisição, com o resultado das verificações automáticas.
+Os cenários 01 a 03, 12, 22, 32 e 72 a 93 foram executados no agendamento em 27/12/2026 com Newman. Os demais preservam a execução da Sprint 1 de 20/12/2026. Um print por requisição, com o resultado das verificações automáticas.
 
 | Print | Pasta | Cenário | Status | Verificações |
 | --- | --- | --- | --- | --- |
@@ -8,11 +8,11 @@ Gerados por `postman/tools/generate-prints.py` a partir da execução real da co
 | [02-token-da-enfermeira.png](02-token-da-enfermeira.png) | 0. Autenticação | 02 · Token da enfermeira — 200 | 200 | 6/6 |
 | [03-token-da-paciente.png](03-token-da-paciente.png) | 0. Autenticação | 03 · Token da paciente — 200 | 200 | 6/6 |
 | [11-historico-aceita-o-token-do-medico.png](11-historico-aceita-o-token-do-medico.png) | 1. Médico | 11 · Histórico aceita o token do médico — 404 até a F5 | 404 | 2/2 |
-| [12-agendamento-aceita-o-token-do-medico.png](12-agendamento-aceita-o-token-do-medico.png) | 1. Médico | 12 · Agendamento aceita o token do médico — 404 até a F2 | 404 | 4/4 |
+| [12-consulta-inexistente-para-medico.png](12-consulta-inexistente-para-medico.png) | 1. Médico | 12 · Consulta inexistente para médico — 404 | 404 | 4/4 |
 | [21-historico-aceita-o-token-da-enfermeira.png](21-historico-aceita-o-token-da-enfermeira.png) | 2. Enfermeiro | 21 · Histórico aceita o token da enfermeira — 404 até a F5 | 404 | 2/2 |
-| [22-agendamento-aceita-o-token-da-enfermeira.png](22-agendamento-aceita-o-token-da-enfermeira.png) | 2. Enfermeiro | 22 · Agendamento aceita o token da enfermeira — 404 até a F2 | 404 | 4/4 |
+| [22-consulta-inexistente-para-enfermeira.png](22-consulta-inexistente-para-enfermeira.png) | 2. Enfermeiro | 22 · Consulta inexistente para enfermeira — 404 | 404 | 4/4 |
 | [31-historico-aceita-o-token-da-paciente.png](31-historico-aceita-o-token-da-paciente.png) | 3. Paciente | 31 · Histórico aceita o token da paciente — 404 até a F5 | 404 | 2/2 |
-| [32-agendamento-aceita-o-token-da-paciente.png](32-agendamento-aceita-o-token-da-paciente.png) | 3. Paciente | 32 · Agendamento aceita o token da paciente — 404 até a F2 | 404 | 4/4 |
+| [32-paciente-sem-acesso-ao-agendamento.png](32-paciente-sem-acesso-ao-agendamento.png) | 3. Paciente | 32 · Paciente sem acesso ao agendamento — 403 | 403 | 2/2 |
 | [41-token-com-senha-errada.png](41-token-com-senha-errada.png) | 4. Cenários negativos | 41 · Token com senha errada — 401 | 401 | 5/5 |
 | [42-token-de-usuario-inexistente.png](42-token-de-usuario-inexistente.png) | 4. Cenários negativos | 42 · Token de usuário inexistente — 401 igual ao 41 | 401 | 6/6 |
 | [43-token-sem-credenciais.png](43-token-sem-credenciais.png) | 4. Cenários negativos | 43 · Token sem credenciais — 401 | 401 | 5/5 |
@@ -38,3 +38,25 @@ Gerados por `postman/tools/generate-prints.py` a partir da execução real da co
 | [69-historico-health.png](69-historico-health.png) | 6. Operação (perfil local) | 69 · Histórico health — 200 | 200 | 2/2 |
 | [70-historico-info.png](70-historico-info.png) | 6. Operação (perfil local) | 70 · Histórico info — 200 | 200 | 1/1 |
 | [71-historico-prometheus.png](71-historico-prometheus.png) | 6. Operação (perfil local) | 71 · Histórico prometheus — 200 | 200 | 1/1 |
+| [72-enfermeira-agenda.png](72-enfermeira-agenda.png) | 7. Agendamento REST | 72 · Enfermeira agenda — 201 | 201 | 3/3 |
+| [73-medico-consulta.png](73-medico-consulta.png) | 7. Agendamento REST | 73 · Médico consulta — 200 | 200 | 2/2 |
+| [74-horario-ocupado.png](74-horario-ocupado.png) | 7. Agendamento REST | 74 · Horário ocupado — 409 | 409 | 2/2 |
+| [75-paciente-nao-agenda.png](75-paciente-nao-agenda.png) | 7. Agendamento REST | 75 · Paciente não agenda — 403 | 403 | 2/2 |
+| [76-data-passada.png](76-data-passada.png) | 7. Agendamento REST | 76 · Data passada — 400 | 400 | 2/2 |
+| [77-sem-versao.png](77-sem-versao.png) | 7. Agendamento REST | 77 · Sem versão — 428 | 428 | 2/2 |
+| [78-enfermeira-remarca.png](78-enfermeira-remarca.png) | 7. Agendamento REST | 78 · Enfermeira remarca — 200 | 200 | 2/2 |
+| [79-versao-anterior.png](79-versao-anterior.png) | 7. Agendamento REST | 79 · Versão anterior — 412 | 412 | 2/2 |
+| [80-enfermeira-nao-registra-atendimento.png](80-enfermeira-nao-registra-atendimento.png) | 7. Agendamento REST | 80 · Enfermeira não registra atendimento — 403 | 403 | 2/2 |
+| [81-paciente-nao-cancela.png](81-paciente-nao-cancela.png) | 7. Agendamento REST | 81 · Paciente não cancela — 403 | 403 | 2/2 |
+| [82-enfermeira-cancela.png](82-enfermeira-cancela.png) | 7. Agendamento REST | 82 · Enfermeira cancela — 200 | 200 | 2/2 |
+| [83-consulta-cancelada.png](83-consulta-cancelada.png) | 7. Agendamento REST | 83 · Consulta cancelada — 422 | 422 | 2/2 |
+| [84-medico-reutiliza-horario.png](84-medico-reutiliza-horario.png) | 7. Agendamento REST | 84 · Médico reutiliza horário — 201 | 201 | 3/3 |
+| [85-observacao-em-branco.png](85-observacao-em-branco.png) | 7. Agendamento REST | 85 · Observação em branco — 400 | 400 | 2/2 |
+| [86-medico-registra-atendimento.png](86-medico-registra-atendimento.png) | 7. Agendamento REST | 86 · Médico registra atendimento — 200 | 200 | 2/2 |
+| [87-consulta-realizada.png](87-consulta-realizada.png) | 7. Agendamento REST | 87 · Consulta realizada — 422 | 422 | 2/2 |
+| [88-paciente-nao-remarca.png](88-paciente-nao-remarca.png) | 7. Agendamento REST | 88 · Paciente não remarca — 403 | 403 | 2/2 |
+| [89-paciente-nao-registra-atendimento.png](89-paciente-nao-registra-atendimento.png) | 7. Agendamento REST | 89 · Paciente não registra atendimento — 403 | 403 | 2/2 |
+| [90-sem-autenticacao.png](90-sem-autenticacao.png) | 7. Agendamento REST | 90 · Sem autenticação — 401 | 401 | 2/2 |
+| [91-paciente-inexistente.png](91-paciente-inexistente.png) | 7. Agendamento REST | 91 · Paciente inexistente — 404 | 404 | 2/2 |
+| [92-medico-inexistente.png](92-medico-inexistente.png) | 7. Agendamento REST | 92 · Médico inexistente — 404 | 404 | 2/2 |
+| [93-motivo-longo.png](93-motivo-longo.png) | 7. Agendamento REST | 93 · Motivo longo — 400 | 400 | 2/2 |

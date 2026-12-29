@@ -25,12 +25,16 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        max.block.ms: 3000
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   mvc:
     problemdetails:
       enabled: true
